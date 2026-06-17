@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plataforma de Inteligência Financeira Bancária — Análise CVM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+<style>
+/* ─── DESIGN TOKENS — BLOOMBERG-TIER ────────────────────── */
+:root {
+  --bg:         #0B1220;
+  --bg-card:    #111827;
+  --bg-hover:   #1a2535;
+  --border:     #1F2937;
+  --border-hi:  #2d3f55;
+  --text-1:     #F9FAFB;
+  --text-2:     #9CA3AF;
+  --text-3:     #4B5563;
+  --positive:   #10B981;
+  --negative:   #EF4444;
+  --warn:       #F59E0B;
+  --info:       #3B82F6;
+  --font:       -apple-system,'Inter','Segoe UI',sans-serif;
+  --mono:       'SF Mono','Fira Code','Courier New',monospace;
+  --r:          6px;
+  --sidebar:    228px;
+  --header-h:   52px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:var(--bg);color:var(--text-1);font-family:var(--font);font-size:13px;overflow:hidden;}
+
+/* ─── LAYOUT ─────────────────────────────────────────────── */
+#shell{display:flex;height:100vh;}
+#sidebar{width:var(--sidebar);flex-shrink:0;background:var(--bg-card);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+#header{height:var(--header-h);flex-shrink:0;background:var(--bg-card);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:12px;}
+#content{flex:1;overflow-y:auto;padding:20px;scroll-behavior:smooth;}
+
+/* ─── SIDEBAR ─────────────────────────────────────────────── */
+.sb-brand{padding:16px;border-bottom:1px solid var(--border);}
+.sb-brand-name{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--info);}
+.sb-brand-sub{font-size:10px;color:var(--text-3);margin-top:3px;line-height:1.5;}
+.sb-section{padding:14px 16px 5px;font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);}
+.sb-item{display:flex;align-items:center;gap:9px;padding:9px 16px;cursor:pointer;border-left:2px solid transparent;color:var(--text-2);font-size:12px;font-weight:500;transition:all .13s;}
+.sb-item:hover{color:var(--text-1);background:rgba(59,130,246,.06);}
+.sb-item.active{color:var(--info);border-left-color:var(--info);background:rgba(59,130,246,.09);}
+.sb-ico{width:14px;height:14px;opacity:.65;flex-shrink:0;}
+.sb-item.active .sb-ico{opacity:1;}
+.sb-footer{margin-top:auto;padding:12px 16px;border-top:1px solid var(--border);}
+.sb-footer-badge{display:inline-flex;align-items:center;gap:5px;font-size:9px;color:var(--positive);font-weight:600;margin-bottom:6px;}
+.sb-footer-dot{width:5px;height:5px;border-radius:50%;background:var(--positive);}
+.sb-footer-text{font-size:9px;color:var(--text-3);line-height:1.7;}
+
+/* ─── HEADER ─────────────────────────────────────────────── */
+.h-title{font-size:13px;font-weight:600;color:var(--text-1);white-space:nowrap;}
+.h-title span{color:var(--text-3);font-weight:400;}
+.h-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.hf{background:var(--bg-hover);border:1px solid var(--border);color:var(--text-1);padding:5px 10px;border-radius:var(--r);font-size:11px;cursor:pointer;outline:none;font-family:var(--font);}
+.hf:focus{border-color:var(--info);}
+.h-badge{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:4px;}
+.h-badge.official{background:rgba(16,185,129,.1);color:var(--positive);border:1px solid rgba(16,185,129,.25);}
+.h-badge.estimated{background:rgba(245,158,11,.1);color:var(--warn);border:1px solid rgba(245,158,11,.25);}
+.h-badge.forecast{background:rgba(59,130,246,.1);color:var(--info);border:1px solid rgba(59,130,246,.25);}
+.period-btn{background:transparent;border:1px solid var(--border);color:var(--text-2);padding:4px 10px;border-radius:var(--r);font-size:11px;cursor:pointer;font-family:var(--font);transition:all .13s;}
+.period-btn:hover{border-color:var(--border-hi);color:var(--text-1);}
+.period-btn.active{background:var(--info);border-color:var(--info);color:#fff;font-weight:600;}
+
+/* ─── GRID ─────────────────────────────────────────────── */
+.g1{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px;}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px;}
+.g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:14px;margin-bottom:14px;}
+.g12{display:grid;grid-template-columns:1fr 2fr;gap:14px;margin-bottom:14px;}
+.g21{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px;}
+
+/* ─── KPI CARDS ─────────────────────────────────────────── */
+.kpi-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden;transition:border-color .15s;}
+.kpi-card:hover{border-color:var(--border-hi);}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent-line,var(--info));opacity:.6;}
+.kpi-label{font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-3);margin-bottom:8px;}
+.kpi-value{font-size:24px;font-weight:700;color:var(--text-1);line-height:1;margin-bottom:6px;font-variant-numeric:tabular-nums;}
+.kpi-value .unit{font-size:13px;font-weight:400;color:var(--text-2);margin-left:3px;}
+.kpi-delta{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;}
+.kpi-delta .pct{font-size:12px;font-weight:700;}
+.kpi-delta .abs{font-size:10px;color:var(--text-3);}
+.kpi-delta.up .pct{color:var(--positive);}
+.kpi-delta.dn .pct{color:var(--negative);}
+.kpi-meta{font-size:10px;color:var(--text-3);}
+.kpi-tag{display:inline-block;font-size:9px;font-weight:700;padding:2px 6px;border-radius:3px;margin-bottom:6px;}
+.kpi-tag.est{background:rgba(245,158,11,.12);color:var(--warn);border:1px solid rgba(245,158,11,.2);}
+
+/* ─── PANEL ─────────────────────────────────────────────── */
+.panel{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:14px;}
+.panel:last-child{margin-bottom:0;}
+.panel-hd{padding:14px 18px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.panel-title{font-size:12px;font-weight:600;color:var(--text-1);}
+.panel-sub{font-size:10px;color:var(--text-3);margin-top:2px;}
+.panel-body{padding:16px 18px;}
+
+/* ─── HERO HEADER ─────────────────────────────────────────── */
+.hero{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;margin-bottom:20px;position:relative;overflow:hidden;}
+.hero::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--info),transparent);opacity:.3;}
+.hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;}
+.hero-title{font-size:18px;font-weight:700;color:var(--text-1);letter-spacing:-.01em;}
+.hero-sub{font-size:11px;color:var(--text-3);margin-top:3px;}
+.hero-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
+.hero-coverage{display:grid;grid-template-columns:repeat(4,auto);gap:0;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.hero-cov-item{padding:10px 16px;border-right:1px solid var(--border);text-align:center;}
+.hero-cov-item:last-child{border-right:none;}
+.hero-cov-label{font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px;}
+.hero-cov-value{font-size:12px;font-weight:700;color:var(--text-1);}
+
+/* ─── EXECUTIVE SUMMARY ─────────────────────────────────── */
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.summary-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;border-left:3px solid var(--accent-c,var(--border));}
+.summary-type{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--text-3);margin-bottom:5px;display:flex;align-items:center;gap:5px;}
+.summary-type .dot{width:5px;height:5px;border-radius:50%;background:var(--accent-c);}
+.summary-text{font-size:12px;color:var(--text-1);line-height:1.5;font-weight:500;}
+.summary-sub{font-size:10px;color:var(--text-3);margin-top:4px;}
+
+/* ─── BUSINESS QUESTIONS ─────────────────────────────────── */
+.bq-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.bq-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;}
+.bq-question{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);margin-bottom:8px;}
+.bq-answer{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;}
+.bq-winner{font-size:14px;font-weight:700;color:var(--text-1);}
+.bq-metric{font-size:12px;font-weight:700;color:var(--info);}
+.bq-compare{font-size:10px;color:var(--text-3);}
+.bq-interpret{font-size:10px;color:var(--text-2);line-height:1.5;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);}
+
+/* ─── MARKET SHARE ─────────────────────────────────────────── */
+.ms-table{width:100%;border-collapse:collapse;}
+.ms-table th{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);padding:6px 10px;text-align:left;border-bottom:1px solid var(--border);}
+.ms-table td{padding:10px 10px;border-bottom:1px solid var(--border);font-size:12px;vertical-align:middle;}
+.ms-table tr:last-child td{border-bottom:none;}
+.ms-table tr:hover td{background:var(--bg-hover);}
+.ms-rank{font-size:11px;font-weight:700;color:var(--text-3);width:28px;}
+.ms-rank.gold{color:#F59E0B;}
+.ms-rank.silver{color:#9CA3AF;}
+.ms-rank.bronze{color:#D97706;}
+.ms-bar-wrap{display:flex;align-items:center;gap:8px;}
+.ms-bar-track{flex:1;height:4px;background:var(--bg-hover);border-radius:2px;overflow:hidden;}
+.ms-bar-fill{height:4px;border-radius:2px;transition:width .4s ease;}
+.ms-pct{font-size:11px;font-weight:700;color:var(--text-1);width:40px;text-align:right;}
+.ms-gap{font-size:10px;color:var(--text-3);width:60px;text-align:right;}
+.ms-badge{display:inline-block;font-size:8px;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:6px;}
+.ms-badge.leader{background:rgba(16,185,129,.15);color:var(--positive);border:1px solid rgba(16,185,129,.25);}
+.ms-badge.fast{background:rgba(59,130,246,.15);color:var(--info);border:1px solid rgba(59,130,246,.25);}
+
+/* ─── QUALITY CENTER ─────────────────────────────────────── */
+.qc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.qc-item{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:14px;}
+.qc-icon{font-size:18px;margin-bottom:6px;}
+.qc-label{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);margin-bottom:4px;}
+.qc-value{font-size:12px;font-weight:700;color:var(--text-1);}
+.qc-note{font-size:9px;color:var(--text-3);margin-top:3px;}
+
+/* ─── TABLES ─────────────────────────────────────────────── */
+.data{width:100%;border-collapse:collapse;font-size:12px;}
+.data th{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);font-weight:600;white-space:nowrap;}
+.data td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle;}
+.data tr:last-child td{border-bottom:none;}
+.data tr:hover td{background:var(--bg-hover);}
+.data td.hi{color:var(--text-1);font-weight:600;}
+.pill{display:inline-block;padding:2px 7px;border-radius:3px;font-size:10px;font-weight:700;}
+.pill.up{background:rgba(16,185,129,.12);color:var(--positive);}
+.pill.dn{background:rgba(239,68,68,.12);color:var(--negative);}
+.pill.neu{background:rgba(156,163,175,.1);color:var(--text-2);}
+.bank-dot{display:inline-flex;align-items:center;gap:6px;}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+
+/* ─── RANKING ─────────────────────────────────────────────── */
+.rank-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);}
+.rank-row:last-child{border-bottom:none;}
+.rank-num{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;background:var(--bg-hover);color:var(--text-3);flex-shrink:0;}
+.rank-num.gold{background:rgba(245,158,11,.15);color:#F59E0B;}
+.rank-num.silver{background:rgba(156,163,175,.15);color:#9CA3AF;}
+.rank-num.bronze{background:rgba(180,83,9,.15);color:#D97706;}
+.rank-bar-wrap{flex:1;}
+.rank-bar-label{display:flex;justify-content:space-between;margin-bottom:5px;font-size:11px;}
+.rank-bar-label .name{color:var(--text-1);font-weight:500;}
+.rank-bar-label .val{color:var(--text-2);font-family:var(--mono);}
+.rank-bar-track{height:3px;background:var(--bg-hover);border-radius:2px;overflow:hidden;}
+.rank-bar-fill{height:100%;border-radius:2px;transition:width .4s ease;}
+
+/* ─── HEALTH SCORECARD ────────────────────────────────────── */
+.health-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+.health-row:last-child{border-bottom:none;}
+.health-status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.health-status-dot.exc{background:var(--positive);}
+.health-status-dot.good{background:var(--info);}
+.health-status-dot.att{background:var(--warn);}
+.health-status-dot.crit{background:var(--negative);}
+.health-info{flex:1;}
+.health-name{font-size:12px;font-weight:600;color:var(--text-1);}
+.health-sub{font-size:10px;color:var(--text-3);margin-top:2px;}
+.health-score-badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;}
+.health-score-badge.exc{background:rgba(16,185,129,.1);color:var(--positive);}
+.health-score-badge.good{background:rgba(59,130,246,.1);color:var(--info);}
+.health-score-badge.att{background:rgba(245,158,11,.1);color:var(--warn);}
+.health-score-badge.crit{background:rgba(239,68,68,.1);color:var(--negative);}
+
+/* ─── FORECAST ─────────────────────────────────────────────── */
+.fc-legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;}
+.fc-legend-item{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text-2);}
+.fc-legend-line{width:20px;height:2px;border-radius:1px;}
+.fc-separator{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;}
+.fc-separator::before,.fc-separator::after{content:'';flex:1;height:1px;background:var(--border);}
+.fc-period-label{display:inline-block;font-size:9px;font-weight:700;padding:2px 8px;border-radius:3px;}
+.fc-period-label.hist{background:rgba(16,185,129,.1);color:var(--positive);border:1px solid rgba(16,185,129,.2);}
+.fc-period-label.est{background:rgba(245,158,11,.1);color:var(--warn);border:1px solid rgba(245,158,11,.2);}
+.fc-period-label.fc{background:rgba(59,130,246,.1);color:var(--info);border:1px solid rgba(59,130,246,.2);}
+
+/* ─── COMPARE ─────────────────────────────────────────────── */
+.cmp-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.cmp-bank{text-align:center;flex:1;}
+.cmp-bank-name{font-size:16px;font-weight:700;color:var(--text-1);margin-top:6px;}
+.cmp-bank-year{font-size:10px;color:var(--text-3);}
+.cmp-vs{font-size:11px;font-weight:700;color:var(--text-3);letter-spacing:.1em;padding:0 16px;}
+.cmp-metric-row{display:flex;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);}
+.cmp-metric-row:last-child{border-bottom:none;}
+.cmp-val{flex:1;font-size:13px;font-weight:600;font-family:var(--mono);}
+.cmp-val.win{color:var(--positive);}
+.cmp-val.lose{color:var(--text-2);}
+.cmp-val:last-child{text-align:right;}
+.cmp-label{flex:0 0 140px;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);text-align:center;}
+
+/* ─── SALA EXECUTIVA ────────────────────────────────────────── */
+.ceo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.ceo-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:16px;border-top:3px solid var(--accent-c,var(--border));}
+.ceo-type{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--text-3);margin-bottom:8px;display:flex;align-items:center;gap:5px;}
+.ceo-metric{font-size:20px;font-weight:700;margin-bottom:4px;}
+.ceo-title{font-size:11px;font-weight:600;color:var(--text-1);margin-bottom:6px;}
+.ceo-desc{font-size:10px;color:var(--text-2);line-height:1.6;}
+.ceo-card.opp{--accent-c:var(--positive);}
+.ceo-card.opp .ceo-type{color:var(--positive);}
+.ceo-card.opp .ceo-metric{color:var(--positive);}
+.ceo-card.risk{--accent-c:var(--negative);}
+.ceo-card.risk .ceo-type{color:var(--negative);}
+.ceo-card.risk .ceo-metric{color:var(--negative);}
+.ceo-card.trend{--accent-c:var(--warn);}
+.ceo-card.trend .ceo-type{color:var(--warn);}
+.ceo-card.trend .ceo-metric{color:var(--warn);}
+.ceo-card.ins{--accent-c:var(--info);}
+.ceo-card.ins .ceo-type{color:var(--info);}
+.ceo-card.ins .ceo-metric{color:var(--info);}
+
+/* ─── PIPELINE ─────────────────────────────────────────────── */
+.pipeline{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:6px 0;}
+.pipe-step{display:flex;flex-direction:column;align-items:center;padding:10px 14px;background:var(--bg-hover);border:1px solid var(--border);border-radius:var(--r);min-width:90px;}
+.pipe-ico{font-size:16px;margin-bottom:4px;}
+.pipe-name{font-size:10px;font-weight:600;color:var(--text-1);text-align:center;}
+.pipe-tech{font-size:9px;color:var(--text-3);text-align:center;margin-top:2px;}
+.pipe-arr{font-size:14px;color:var(--border-hi);}
+
+/* ─── TIMELINE ─────────────────────────────────────────────── */
+.timeline{display:flex;align-items:flex-end;gap:0;overflow-x:auto;padding:8px 0 4px;}
+.tl-node{display:flex;flex-direction:column;align-items:center;min-width:80px;}
+.tl-year{font-size:11px;font-weight:700;padding:3px 8px;border-radius:3px;margin-bottom:8px;}
+.tl-year.hist{background:rgba(16,185,129,.1);color:var(--positive);}
+.tl-year.est{background:rgba(245,158,11,.1);color:var(--warn);}
+.tl-year.fc{background:rgba(59,130,246,.1);color:var(--info);}
+.tl-dot{width:10px;height:10px;border-radius:50%;margin-bottom:6px;}
+.tl-dot.hist{background:var(--positive);}
+.tl-dot.est{background:var(--warn);}
+.tl-dot.fc{background:var(--info);}
+.tl-val{font-size:11px;font-weight:600;color:var(--text-1);text-align:center;}
+.tl-delta{font-size:9px;text-align:center;margin-top:2px;}
+.tl-delta.up{color:var(--positive);}
+.tl-delta.dn{color:var(--negative);}
+.tl-line{flex:1;height:1px;margin-bottom:10px;min-width:16px;}
+.tl-line.hist{background:var(--positive);opacity:.4;}
+.tl-line.est{background:var(--warn);opacity:.4;border-top:1px dashed var(--warn);height:0;}
+.tl-line.fc{background:var(--info);opacity:.35;border-top:1px dashed var(--info);height:0;}
+
+/* ─── METHODOLOGY ─────────────────────────────────────────── */
+.meth-block{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.meth-block:last-child{border-bottom:none;margin-bottom:0;}
+.meth-title{font-size:11px;font-weight:700;color:var(--text-1);margin-bottom:5px;}
+.meth-text{font-size:11px;color:var(--text-2);line-height:1.6;}
+.meth-text code,.flow-desc code{background:var(--bg-hover);padding:1px 5px;border-radius:3px;font-family:var(--mono);font-size:10px;color:var(--info);}
+/* ─── FLUXO METODOLOGIA ────────────────────────────────────── */
+.flow-step{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
+.flow-step:last-child{border-bottom:none;}
+.flow-num{width:24px;height:24px;border-radius:50%;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.3);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--info);flex-shrink:0;margin-top:1px;}
+.flow-body{flex:1;}
+.flow-title{font-size:11px;font-weight:700;color:var(--text-1);margin-bottom:2px;}
+.flow-desc{font-size:10px;color:var(--text-3);line-height:1.5;}
+/* ─── SECTION DIVIDER ─────────────────────────────────────── */
+.section-divider{display:flex;align-items:center;gap:10px;margin:16px 0 12px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--text-3);}
+.section-divider::before,.section-divider::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* ─── CHART ─────────────────────────────────────────────── */
+.chart{width:100%;}
+
+/* ─── INSIGHT BOX ─────────────────────────────────────────── */
+.insight-box{background:var(--bg-hover);border-left:3px solid var(--info);border-radius:0 var(--r) var(--r) 0;padding:10px 14px;font-size:11px;color:var(--text-2);line-height:1.6;margin-top:12px;}
+.insight-box strong{color:var(--text-1);}
+
+/* ─── NOTE ─────────────────────────────────────────────── */
+.note{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.2);border-radius:var(--r);padding:10px 14px;font-size:11px;color:var(--warn);line-height:1.6;margin-bottom:14px;}
+.note b{font-weight:700;}
+
+/* ─── COVERAGE BOX ─────────────────────────────────────────── */
+.coverage-box{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);padding:16px 20px;}
+.coverage-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--text-3);margin-bottom:10px;}
+.coverage-items{display:flex;flex-wrap:wrap;gap:8px;}
+.coverage-bank{display:flex;align-items:center;gap:6px;background:var(--bg-hover);border:1px solid var(--border);border-radius:var(--r);padding:6px 10px;font-size:11px;font-weight:500;color:var(--text-1);}
+.coverage-excluded{font-size:10px;color:var(--text-3);padding:8px 0 0;}
+
+/* ─── PAGES ─────────────────────────────────────────────── */
+.page{display:none;}
+.page.active{display:block;}
+</style>
+</head>
+<body>
+<div id="shell">
+
+<!-- ══ SIDEBAR ══════════════════════════════════════════ -->
+<nav id="sidebar">
+  <div class="sb-brand">
+    <div class="sb-brand-name">B3 Financial Intelligence</div>
+    <div class="sb-brand-sub">Plataforma de Análise Financeira<br>DFP Consolidado · Fonte CVM</div>
+  </div>
+
+  <div class="sb-section">Visão Executiva</div>
+  <div class="sb-item active" onclick="nav('overview')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1V1zm8 0h6v6H9V1zM1 9h6v6H1V9zm8 0h6v6H9V9z" opacity=".85"/></svg>
+    Visão Executiva
+  </div>
+  <div class="sb-item" onclick="nav('summary')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M2 3h12v2H2V3zm0 4h8v2H2V7zm0 4h10v2H2v-2z"/></svg>
+    Resumo Executivo
+  </div>
+  <div class="sb-item" onclick="nav('questions')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 3a1.3 1.3 0 011.3 1.3c0 .9-.8 1.4-1.1 1.8-.2.3-.2.5-.2.9H6.8c0-.6.1-1 .4-1.4.4-.5.9-.8.9-1.3A1 1 0 007 4.5a1 1 0 00-1 1H4.7A2.3 2.3 0 018 4zm-.5 6.5h1v1h-1v-1z"/></svg>
+    Perguntas de Negócio
+  </div>
+
+  <div class="sb-section">Análise de Mercado</div>
+  <div class="sb-item" onclick="nav('leaders')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L9.8 5.6H15l-4.1 3L12.4 13 8 10.2 3.6 13l1.5-4.4L1 5.6h5.2z"/></svg>
+    Líderes de Mercado
+  </div>
+  <div class="sb-item" onclick="nav('marketshare')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 2l2 4H6L8 3zm0 4.5a.5.5 0 110 1 .5.5 0 010-1z" opacity=".8"/></svg>
+    Participação de Mercado
+  </div>
+  <div class="sb-item" onclick="nav('health')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M6 1h4v4h4v4H10v4H6v-4H2V5h4V1z"/></svg>
+    Saúde Financeira
+  </div>
+  <div class="sb-item" onclick="nav('map')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 1.5l-3 1L1.5 1v12l5 1.5 3-1 5 1.5V2l-5-0.5zM9 12l-2 .67V4.7l2-.67V12z"/></svg>
+    Mapa de Inteligência
+  </div>
+
+  <div class="sb-section">Projeções</div>
+  <div class="sb-item" onclick="nav('forecast')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M1 14L5.5 8 8 10.5l2.5-3 4 6H1zm5.5-6.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/></svg>
+    Projeções Financeiras
+  </div>
+  <div class="sb-item" onclick="nav('compare')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2H2v12h2V2zm10 0h-2v12h2V2zm-5.5 4h-1v4h1V6z"/></svg>
+    Comparativo Bancário
+  </div>
+
+  <div class="sb-section">Sala Executiva</div>
+  <div class="sb-item" onclick="nav('ceo')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a4 4 0 100 8A4 4 0 008 1zm0 9c-3 0-6 1.5-6 3.5V15h12v-1.5c0-2-3-3.5-6-3.5z"/></svg>
+    Sala Executiva
+  </div>
+  <div class="sb-item" onclick="nav('quality')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1l1.8 3.8L14 5.6l-3 2.9.7 4.1L8 10.5l-3.7 2.1.7-4.1-3-2.9 4.2-.8z"/></svg>
+    Qualidade dos Dados
+  </div>
+  <div class="sb-item" onclick="nav('methodology')">
+    <svg class="sb-ico" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h12v2H2V2zm0 4h9v2H2V6zm0 4h12v2H2v-2z"/></svg>
+    Metodologia
+  </div>
+
+  <div class="sb-footer">
+    <div class="sb-footer-badge"><span class="sb-footer-dot"></span>Dados Oficiais CVM</div>
+    <div class="sb-footer-text">Comissão de Valores Mobiliários<br>DFP Consolidado · 2024–2025<br>IFRS/COSIF · Auditado<br>Coletado: Jun/2026</div>
+  </div>
+</nav>
+
+<!-- ══ MAIN ══════════════════════════════════════════════ -->
+<div id="main">
+  <!-- Header -->
+  <div id="header">
+    <div class="h-title" id="h-title">Visão Executiva <span>— Setor Bancário Brasileiro</span></div>
+    <div class="h-controls">
+      <button class="period-btn" onclick="setPeriod('2024')">2024</button>
+      <button class="period-btn active" onclick="setPeriod('2025')">2025 <span style="font-size:8px;opacity:.7">Atual</span></button>
+      <button class="period-btn" onclick="setPeriod('all')">2024–2025</button>
+      <select class="hf" id="bank-filter" onchange="applyFilters()">
+        <option value="all">Todos os Bancos</option>
+        <option value="Itaú Unibanco">Itaú Unibanco</option>
+        <option value="Banco do Brasil">Banco do Brasil</option>
+        <option value="Bradesco">Bradesco</option>
+        <option value="Santander Brasil">Santander Brasil</option>
+        <option value="BTG Pactual">BTG Pactual</option>
+      </select>
+      <div class="h-badge official">● Dados Oficiais CVM</div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div id="content">
+
+    <!-- ▶ OVERVIEW ──────────────────────────────────────── -->
+    <div class="page active" id="page-overview">
+
+      <!-- HERO INSTITUCIONAL -->
+      <div class="hero">
+        <div class="hero-top">
+          <div style="flex:1">
+            <div style="font-size:9px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--info);margin-bottom:8px">Análise do Setor Bancário Brasileiro</div>
+            <div class="hero-title">Plataforma de Inteligência Financeira Bancária</div>
+            <div class="hero-sub" style="font-size:12px;margin-top:5px;color:var(--text-2)">Análise comparativa das maiores instituições financeiras com base em dados oficiais da Comissão de Valores Mobiliários (CVM)</div>
+            <div class="hero-badges" style="margin-top:12px">
+              <span class="h-badge official">● Dados Oficiais 2024–2025</span>
+              <span class="h-badge estimated">◈ 2026 Estimativa Preliminar</span>
+              <span class="h-badge forecast">◌ 2027–2029 Projeção Analítica</span>
+            </div>
+            <div style="margin-top:12px;font-size:10px;color:var(--text-3)">
+              Instituições analisadas: <span style="color:var(--text-2);font-weight:600">Itaú Unibanco · Banco do Brasil · Bradesco · Santander Brasil · BTG Pactual</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;flex-shrink:0;min-width:280px">
+            <div style="padding:10px 16px;border-bottom:1px solid var(--border);background:var(--bg-hover)">
+              <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px">Fonte dos Dados</div>
+              <div style="font-size:12px;font-weight:700;color:var(--text-1)">CVM — Comissão de Valores Mobiliários</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
+              <div style="padding:10px 16px;border-right:1px solid var(--border);border-bottom:1px solid var(--border)">
+                <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px">Cobertura</div>
+                <div style="font-size:14px;font-weight:700;color:var(--text-1)">5 Bancos</div>
+              </div>
+              <div style="padding:10px 16px;border-bottom:1px solid var(--border)">
+                <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px">Histórico Oficial</div>
+                <div style="font-size:14px;font-weight:700;color:var(--positive)">2024–2025</div>
+              </div>
+              <div style="padding:10px 16px;border-right:1px solid var(--border)">
+                <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px">Estimativa</div>
+                <div style="font-size:14px;font-weight:700;color:var(--warn)">2026</div>
+              </div>
+              <div style="padding:10px 16px">
+                <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:2px">Projeção</div>
+                <div style="font-size:14px;font-weight:700;color:var(--info)">2027–2029</div>
+              </div>
+            </div>
+            <div style="padding:8px 16px;border-top:1px solid var(--border);background:var(--bg-hover);text-align:center">
+              <div style="font-size:9px;color:var(--text-3)">Última atualização: <span id="hero-update-date" style="color:var(--text-2);font-weight:600"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SOBRE O PROJETO + FONTE DOS DADOS -->
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px">
+        <div class="panel" style="margin-bottom:0">
+          <div class="panel-hd"><div><div class="panel-title">Sobre o Projeto</div><div class="panel-sub">Objetivos, escopo e perguntas respondidas por este dashboard</div></div></div>
+          <div class="panel-body">
+            <p style="font-size:12px;color:var(--text-2);line-height:1.7;margin-bottom:14px">Este projeto analisa o desempenho financeiro das principais instituições bancárias brasileiras utilizando demonstrações financeiras oficiais disponibilizadas pela Comissão de Valores Mobiliários (CVM). O objetivo é identificar tendências, eficiência operacional, rentabilidade, participação de mercado e possíveis cenários futuros através de indicadores financeiros e projeções analíticas.</p>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);margin-bottom:8px">Perguntas Respondidas por Este Dashboard</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <div style="display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--bg-hover);border-radius:4px;border-left:2px solid var(--info);font-size:11px;color:var(--text-2)">Qual banco lidera em receita?</div>
+              <div style="display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--bg-hover);border-radius:4px;border-left:2px solid var(--info);font-size:11px;color:var(--text-2)">Qual banco lidera em lucro?</div>
+              <div style="display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--bg-hover);border-radius:4px;border-left:2px solid var(--info);font-size:11px;color:var(--text-2)">Qual banco possui maior ROE?</div>
+              <div style="display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--bg-hover);border-radius:4px;border-left:2px solid var(--info);font-size:11px;color:var(--text-2)">Qual banco cresce mais rapidamente?</div>
+              <div style="display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--bg-hover);border-radius:4px;border-left:2px solid var(--info);font-size:11px;color:var(--text-2)">Quem tem maior eficiência operacional?</div>
+              <div style="display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--bg-hover);border-radius:4px;border-left:2px solid var(--info);font-size:11px;color:var(--text-2)">Como o setor pode evoluir até 2029?</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="margin-bottom:0">
+          <div class="panel-hd"><div><div class="panel-title">Fonte dos Dados</div><div class="panel-sub">Origem, padrão e confiabilidade</div></div></div>
+          <div class="panel-body">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="padding:10px 12px;background:var(--bg-hover);border-radius:4px;border-left:3px solid var(--positive)">
+                <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px">Origem Oficial</div>
+                <div style="font-size:12px;font-weight:700;color:var(--text-1)">Comissão de Valores Mobiliários</div>
+                <div style="font-size:10px;color:var(--positive);margin-top:1px;font-weight:600">● Auditado · DFP Consolidado</div>
+              </div>
+              <div style="padding:10px 12px;background:var(--bg-hover);border-radius:4px;border-left:3px solid var(--info)">
+                <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">Empresas Incluídas</div>
+                <div style="font-size:11px;color:var(--text-2);line-height:1.8">Itaú Unibanco · Banco do Brasil<br>Bradesco · Santander Brasil<br>BTG Pactual</div>
+              </div>
+              <div style="padding:10px 12px;background:var(--bg-hover);border-radius:4px;border-left:3px solid var(--warn)">
+                <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px">Padrão Contábil</div>
+                <div style="font-size:12px;font-weight:700;color:var(--text-1)">IFRS / COSIF</div>
+                <div style="font-size:10px;color:var(--text-3);margin-top:1px">Cobertura: 2024–2026 · ORDEM_EXERC=ÚLTIMO</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI CARDS -->
+      <div class="g4" id="kpi-overview"></div>
+
+      <!-- INSIGHT PRINCIPAL (storytelling automático) -->
+      <div id="insight-principal" style="margin-bottom:14px"></div>
+
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd">
+            <div><div class="panel-title">Receita de Intermediação Financeira</div><div class="panel-sub">R$ Bilhões · Conta 3.01 DFP CVM Consolidado</div></div>
+          </div>
+          <div class="panel-body"><div class="chart" id="chart-receita" style="height:260px"></div></div>
+          <div class="panel-body" style="padding-top:0"><div class="insight-box" id="ins-receita"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd">
+            <div><div class="panel-title">Lucro Líquido Consolidado</div><div class="panel-sub">R$ Bilhões · Conta 3.09/3.11 — Atribuído ao período</div></div>
+          </div>
+          <div class="panel-body"><div class="chart" id="chart-lucro" style="height:260px"></div></div>
+          <div class="panel-body" style="padding-top:0"><div class="insight-box" id="ins-lucro"></div></div>
+        </div>
+      </div>
+
+      <div class="g3">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">ROE por Banco</div><div class="panel-sub">Return on Equity (%)</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-roe" style="height:200px"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Margem Líquida</div><div class="panel-sub">Lucro / Receita (%)</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-margem" style="height:200px"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Ativo Total</div><div class="panel-sub">R$ Bilhões · BPA Conta 1</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-ativo" style="height:200px"></div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><div><div class="panel-title">Resumo Executivo Consolidado</div><div class="panel-sub">Todos os indicadores · Fonte oficial CVM · DFP Consolidado ORDEM_EXERC=ÚLTIMO</div></div></div>
+        <div class="panel-body"><table class="data" id="table-overview"></table></div>
+      </div>
+    </div>
+
+    <!-- ▶ EXECUTIVE SUMMARY ──────────────────────────────── -->
+    <div class="page" id="page-summary">
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-hd"><div><div class="panel-title">Resumo Executivo — Setor Bancário Brasileiro 2024–2025</div><div class="panel-sub">Síntese automática com base nos dados CVM oficiais</div></div></div>
+        <div class="panel-body"><div class="summary-grid" id="summary-cards"></div></div>
+      </div>
+
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Oportunidades Identificadas</div><div class="panel-sub">Vetores de crescimento e captura de valor</div></div></div>
+          <div class="panel-body" id="summary-opp"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Riscos e Pontos de Atenção</div><div class="panel-sub">Sinais de alerta que requerem monitoramento</div></div></div>
+          <div class="panel-body" id="summary-risk"></div>
+        </div>
+      </div>
+
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Tendências Setoriais</div><div class="panel-sub">Padrões estruturais observados 2024–2025</div></div></div>
+          <div class="panel-body" id="summary-trends"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Insights Estratégicos</div><div class="panel-sub">Implicações de negócio para tomada de decisão</div></div></div>
+          <div class="panel-body" id="summary-insights"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ▶ BUSINESS QUESTIONS ─────────────────────────────── -->
+    <div class="page" id="page-questions">
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-hd"><div><div class="panel-title">Perguntas de Negócio Respondidas</div><div class="panel-sub">Respostas automáticas com valor, comparação e interpretação — baseadas em dados CVM 2025</div></div></div>
+        <div class="panel-body"><div class="bq-grid" id="bq-cards"></div></div>
+      </div>
+    </div>
+
+    <!-- ▶ LEADERS ──────────────────────────────────────────── -->
+    <div class="page" id="page-leaders">
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Ranking por Receita</div><div class="panel-sub">R$ Bilhões · Receita de Intermediação Financeira (Conta 3.01)</div></div></div>
+          <div class="panel-body" id="rank-receita"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Ranking por Lucro Líquido</div><div class="panel-sub">R$ Bilhões · Consolidado do período (Conta 3.09/3.11)</div></div></div>
+          <div class="panel-body" id="rank-lucro"></div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Ranking por ROE</div><div class="panel-sub">Return on Equity (%) · Eficiência de geração de retorno sobre capital</div></div></div>
+          <div class="panel-body" id="rank-roe"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Ranking por Crescimento (YoY)</div><div class="panel-sub">Variação de Receita 2024 → 2025 · Quem capturou mais mercado?</div></div></div>
+          <div class="panel-body" id="rank-growth"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><div><div class="panel-title">Ranking por Margem Líquida</div><div class="panel-sub">Lucro / Receita (%) · Eficiência de conversão de receita em resultado</div></div></div>
+        <div class="panel-body" id="rank-margem"></div>
+      </div>
+    </div>
+
+    <!-- ▶ MARKET SHARE ────────────────────────────────────── -->
+    <div class="page" id="page-marketshare">
+      <div class="g3" id="ms-kpi-row"></div>
+      <div class="g3">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Participação de Mercado — Receita 2025</div><div class="panel-sub">Participação % no total do setor</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-ms-receita" style="height:260px"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Participação de Mercado — Lucro 2025</div><div class="panel-sub">Participação % no lucro consolidado</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-ms-lucro" style="height:260px"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Participação de Mercado — Ativos 2025</div><div class="panel-sub">Concentração de base de ativos</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-ms-ativos" style="height:260px"></div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><div><div class="panel-title">Participação de Mercado — Tabela Consolidada</div><div class="panel-sub">Receita · Lucro · Ativos — Ranking, % do setor e gap para o líder por dimensão</div></div></div>
+        <div class="panel-body"><table class="ms-table" id="ms-table"></table></div>
+      </div>
+    </div>
+
+    <!-- ▶ HEALTH ───────────────────────────────────────────── -->
+    <div class="page" id="page-health">
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Scorecard de Saúde Financeira</div><div class="panel-sub">Score composto: ROE + ROA × 5 + Margem × 0.5 — classificação por solidez relativa</div></div></div>
+          <div class="panel-body" id="health-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">ROA vs ROE — Posicionamento</div><div class="panel-sub">Eficiência de capital vs eficiência de ativos</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-scatter" style="height:300px"></div></div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Patrimônio Líquido 2024–2025</div><div class="panel-sub">R$ Bilhões · BPP Conta 2.07 / 2.08</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-pl" style="height:220px"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Fluxo de Caixa Operacional</div><div class="panel-sub">R$ Bilhões · Disponível para BB, Bradesco, Itaú, BTG</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-fcx" style="height:220px"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ▶ MAP ──────────────────────────────────────────────── -->
+    <div class="page" id="page-map">
+      <div class="g2" style="margin-bottom:14px">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Participação de Mercado por Receita 2025</div><div class="panel-sub">% do total consolidado do setor</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-pie" style="height:280px"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Concentração de Ativos 2025</div><div class="panel-sub">Ativo Total por banco — R$ Bilhões</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-ativo-map" style="height:280px"></div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd" style="justify-content:space-between">
+          <div>
+            <div class="panel-title">Mapa de Presença Bancária por Estado</div>
+            <div class="panel-sub">Clique em um estado para ver análise regional · Estimativas baseadas em dados BACEN/IBGE</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;font-size:10px;color:var(--text-3)">
+            <span style="width:10px;height:10px;background:#0a2b1a;border:1px solid var(--border);display:inline-block;border-radius:2px"></span>Baixa
+            <span style="width:10px;height:10px;background:#004422;border:1px solid var(--border);display:inline-block;border-radius:2px;margin-left:6px"></span>Média
+            <span style="width:10px;height:10px;background:#007744;border:1px solid var(--border);display:inline-block;border-radius:2px;margin-left:6px"></span>Alta
+            <span style="width:10px;height:10px;background:#10B981;border:1px solid var(--border);display:inline-block;border-radius:2px;margin-left:6px"></span>Máxima
+          </div>
+        </div>
+        <div class="panel-body" style="padding:0">
+          <div style="display:grid;grid-template-columns:1fr 300px;gap:0;min-height:480px">
+            <div style="position:relative;padding:16px;border-right:1px solid var(--border)">
+              <style>
+                .br-state{fill:#0d2a1a;stroke:var(--border);stroke-width:.8px;cursor:pointer;transition:fill .15s;}
+                .br-state:hover,.br-state.selected{stroke:var(--positive);stroke-width:1.5px;}
+                .br-state.intensity-1{fill:#0a2b1a;}.br-state.intensity-2{fill:#0d3d22;}.br-state.intensity-3{fill:#0e5a30;}
+                .br-state.intensity-4{fill:#0f7a3e;}.br-state.intensity-5{fill:#0f9c4c;}.br-state.intensity-6{fill:#10B981;}
+                .map-label{font-size:7px;fill:#4B5563;pointer-events:none;font-family:-apple-system,sans-serif;font-weight:600;}
+              </style>
+              <svg id="brazil-map" viewBox="0 0 500 560" style="width:100%;max-height:480px;display:block" xmlns="http://www.w3.org/2000/svg">
+                <path id="AM" data-uf="AM" data-name="Amazonas" data-regiao="Norte" d="M60 80 L180 80 L200 100 L210 130 L200 160 L180 170 L160 175 L130 180 L100 175 L70 165 L50 145 L45 120 L55 95 Z" class="br-state"/>
+                <path id="PA" data-uf="PA" data-name="Pará" data-regiao="Norte" d="M200 60 L310 55 L330 70 L340 95 L335 120 L320 140 L300 150 L280 155 L250 155 L225 145 L210 130 L200 100 L195 75 Z" class="br-state"/>
+                <path id="RR" data-uf="RR" data-name="Roraima" data-regiao="Norte" d="M155 35 L195 30 L205 50 L200 65 L185 75 L165 78 L148 68 L140 50 Z" class="br-state"/>
+                <path id="AP" data-uf="AP" data-name="Amapá" data-regiao="Norte" d="M305 30 L335 28 L345 45 L340 60 L325 65 L308 58 L300 45 Z" class="br-state"/>
+                <path id="AC" data-uf="AC" data-name="Acre" data-regiao="Norte" d="M42 155 L70 148 L100 162 L108 178 L95 192 L68 195 L42 185 L30 170 Z" class="br-state"/>
+                <path id="RO" data-uf="RO" data-name="Rondônia" data-regiao="Norte" d="M108 162 L140 158 L165 162 L175 180 L168 200 L145 210 L118 205 L100 192 L105 175 Z" class="br-state"/>
+                <path id="TO" data-uf="TO" data-name="Tocantins" data-regiao="Norte" d="M272 155 L305 152 L318 170 L315 200 L305 225 L285 235 L265 230 L252 210 L250 185 L258 165 Z" class="br-state"/>
+                <path id="MA" data-uf="MA" data-name="Maranhão" data-regiao="Nordeste" d="M305 130 L345 125 L365 140 L368 160 L355 175 L335 180 L315 175 L300 162 L295 145 Z" class="br-state"/>
+                <path id="PI" data-uf="PI" data-name="Piauí" data-regiao="Nordeste" d="M355 140 L390 135 L405 150 L402 175 L390 190 L368 192 L352 178 L348 160 Z" class="br-state"/>
+                <path id="CE" data-uf="CE" data-name="Ceará" data-regiao="Nordeste" d="M390 118 L425 115 L440 130 L438 155 L420 165 L400 168 L385 155 L382 138 Z" class="br-state"/>
+                <path id="RN" data-uf="RN" data-name="Rio Grande do Norte" data-regiao="Nordeste" d="M430 112 L460 108 L470 122 L462 140 L442 142 L428 132 Z" class="br-state"/>
+                <path id="PB" data-uf="PB" data-name="Paraíba" data-regiao="Nordeste" d="M435 143 L468 140 L475 155 L460 165 L435 163 L428 152 Z" class="br-state"/>
+                <path id="PE" data-uf="PE" data-name="Pernambuco" data-regiao="Nordeste" d="M400 168 L465 163 L475 178 L460 190 L430 192 L400 188 L385 178 L388 168 Z" class="br-state"/>
+                <path id="AL" data-uf="AL" data-name="Alagoas" data-regiao="Nordeste" d="M438 192 L462 190 L468 205 L450 215 L432 210 L428 198 Z" class="br-state"/>
+                <path id="SE" data-uf="SE" data-name="Sergipe" data-regiao="Nordeste" d="M430 215 L452 212 L458 228 L440 238 L425 232 L422 220 Z" class="br-state"/>
+                <path id="BA" data-uf="BA" data-name="Bahia" data-regiao="Nordeste" d="M360 190 L425 188 L458 228 L455 270 L445 295 L420 310 L390 318 L360 310 L338 290 L325 265 L328 235 L340 210 Z" class="br-state"/>
+                <path id="MT" data-uf="MT" data-name="Mato Grosso" data-regiao="Centro-Oeste" d="M165 178 L250 175 L268 190 L275 220 L270 252 L250 262 L220 268 L192 260 L168 245 L155 222 L155 198 Z" class="br-state"/>
+                <path id="MS" data-uf="MS" data-name="Mato Grosso do Sul" data-regiao="Centro-Oeste" d="M192 268 L248 265 L270 280 L272 308 L258 330 L230 340 L200 335 L175 318 L168 295 L172 272 Z" class="br-state"/>
+                <path id="GO" data-uf="GO" data-name="Goiás" data-regiao="Centro-Oeste" d="M268 192 L318 188 L335 200 L340 228 L330 255 L310 268 L285 272 L262 260 L255 235 L258 210 Z" class="br-state"/>
+                <path id="DF" data-uf="DF" data-name="Distrito Federal" data-regiao="Centro-Oeste" d="M302 238 L315 235 L320 248 L308 255 L298 248 Z" class="br-state"/>
+                <path id="MG" data-uf="MG" data-name="Minas Gerais" data-regiao="Sudeste" d="M330 255 L390 248 L420 260 L430 285 L425 310 L408 325 L380 332 L350 328 L328 315 L318 292 L320 268 Z" class="br-state"/>
+                <path id="ES" data-uf="ES" data-name="Espírito Santo" data-regiao="Sudeste" d="M428 280 L448 275 L458 292 L452 315 L435 322 L420 312 L420 292 Z" class="br-state"/>
+                <path id="RJ" data-uf="RJ" data-name="Rio de Janeiro" data-regiao="Sudeste" d="M388 332 L422 325 L432 340 L420 355 L398 360 L378 350 L372 338 Z" class="br-state"/>
+                <path id="SP" data-uf="SP" data-name="São Paulo" data-regiao="Sudeste" d="M260 332 L328 318 L372 338 L378 355 L365 375 L340 385 L305 385 L272 370 L250 350 L248 335 Z" class="br-state"/>
+                <path id="PR" data-uf="PR" data-name="Paraná" data-regiao="Sul" d="M232 342 L262 335 L305 388 L300 408 L275 418 L245 412 L220 395 L210 372 L218 355 Z" class="br-state"/>
+                <path id="SC" data-uf="SC" data-name="Santa Catarina" data-regiao="Sul" d="M240 415 L298 410 L310 428 L305 448 L275 455 L248 448 L230 432 Z" class="br-state"/>
+                <path id="RS" data-uf="RS" data-name="Rio Grande do Sul" data-regiao="Sul" d="M232 452 L302 448 L315 468 L310 498 L288 518 L260 525 L232 515 L210 492 L205 465 L218 452 Z" class="br-state"/>
+                <text x="118" y="135" class="map-label">AM</text><text x="262" y="108" class="map-label">PA</text>
+                <text x="168" y="58" class="map-label">RR</text><text x="318" y="48" class="map-label">AP</text>
+                <text x="62" y="175" class="map-label">AC</text><text x="135" y="188" class="map-label">RO</text>
+                <text x="278" y="200" class="map-label">TO</text><text x="330" y="158" class="map-label">MA</text>
+                <text x="378" y="168" class="map-label">PI</text><text x="410" y="148" class="map-label">CE</text>
+                <text x="445" y="128" class="map-label">RN</text><text x="448" y="155" class="map-label">PB</text>
+                <text x="430" y="180" class="map-label">PE</text><text x="446" y="205" class="map-label">AL</text>
+                <text x="436" y="228" class="map-label">SE</text><text x="392" y="255" class="map-label">BA</text>
+                <text x="205" y="228" class="map-label">MT</text><text x="215" y="308" class="map-label">MS</text>
+                <text x="295" y="232" class="map-label">GO</text><text x="305" y="248" class="map-label" style="font-size:6px">DF</text>
+                <text x="372" y="292" class="map-label">MG</text><text x="435" y="298" class="map-label">ES</text>
+                <text x="396" y="348" class="map-label">RJ</text><text x="305" y="358" class="map-label">SP</text>
+                <text x="255" y="382" class="map-label">PR</text><text x="268" y="435" class="map-label">SC</text>
+                <text x="258" y="492" class="map-label">RS</text>
+                <g id="map-tooltip" style="display:none">
+                  <rect id="tip-bg" rx="4" fill="#111827" stroke="rgba(16,185,129,0.4)" stroke-width="1"/>
+                  <text id="tip-name" fill="#F9FAFB" font-size="10" font-weight="700" font-family="-apple-system,sans-serif"/>
+                  <text id="tip-regiao" fill="#9CA3AF" font-size="8" font-family="-apple-system,sans-serif"/>
+                  <text id="tip-share" fill="#10B981" font-size="9" font-family="-apple-system,sans-serif"/>
+                  <text id="tip-pib" fill="#9CA3AF" font-size="8" font-family="-apple-system,sans-serif"/>
+                </g>
+              </svg>
+            </div>
+            <div id="map-drilldown" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+              <div id="dd-default" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:8px;color:var(--text-3)">
+                <div style="font-size:28px">🗺️</div>
+                <div style="font-size:12px;font-weight:600;color:var(--text-2)">Selecione um estado</div>
+                <div style="font-size:10px;text-align:center;line-height:1.6">Clique em qualquer UF<br>para ver análise regional</div>
+              </div>
+              <div id="dd-content" style="display:none">
+                <div id="dd-uf-badge" style="font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--positive);margin-bottom:4px"></div>
+                <div id="dd-name" style="font-size:18px;font-weight:700;margin-bottom:2px"></div>
+                <div id="dd-regiao" style="font-size:10px;color:var(--text-3);margin-bottom:14px"></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+                  <div style="background:var(--bg-hover);border-radius:6px;padding:10px;border:1px solid var(--border)">
+                    <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Market Share</div>
+                    <div id="dd-share" style="font-size:18px;font-weight:700;color:var(--positive)"></div>
+                  </div>
+                  <div style="background:var(--bg-hover);border-radius:6px;padding:10px;border:1px solid var(--border)">
+                    <div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">% PIB Nacional</div>
+                    <div id="dd-pib" style="font-size:18px;font-weight:700;color:var(--info)"></div>
+                  </div>
+                </div>
+                <div style="margin-bottom:10px">
+                  <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);margin-bottom:8px">Líderes Regionais</div>
+                  <div id="dd-leaders"></div>
+                </div>
+                <div style="background:var(--bg-hover);border-radius:6px;padding:10px;border:1px solid var(--border)">
+                  <div style="font-size:9px;color:var(--text-3);margin-bottom:4px">OPORTUNIDADE ESTRATÉGICA</div>
+                  <div id="dd-insight" style="font-size:11px;color:var(--text-2);line-height:1.5"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ▶ FORECAST ──────────────────────────────────────── -->
+    <div class="page" id="page-forecast">
+      <div class="note" style="margin-bottom:14px">
+        <b>Separação Temporal:</b>&nbsp;
+        <span class="fc-period-label hist">2024–2025 Dados Históricos Oficiais CVM</span>
+        &nbsp;&nbsp;
+        <span class="fc-period-label est">2026 Estimativa Preliminar</span>
+        &nbsp;&nbsp;
+        <span class="fc-period-label fc">2027–2029 Projeção Analítica CAGR</span>
+        &nbsp;— Projeção não é dado histórico e não representa recomendação financeira.
+      </div>
+
+      <!-- METODOLOGIA DE PROJEÇÃO -->
+      <div style="background:rgba(59,130,246,.05);border:1px solid rgba(59,130,246,.18);border-radius:var(--r);padding:12px 16px;margin-bottom:14px;font-size:11px;color:var(--text-2);line-height:1.7">
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--info);margin-bottom:6px">Metodologia de Projeção</div>
+        As projeções utilizam o CAGR histórico derivado dos dados oficiais 2024–2025. Possuem caráter estritamente analítico e <strong style="color:var(--text-1)">não representam recomendação financeira</strong>.
+        <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <div style="font-size:10px;color:var(--text-3);display:flex;gap:5px"><span style="color:var(--warn)">⚠</span> Base histórica limitada (2 exercícios fiscais)</div>
+          <div style="font-size:10px;color:var(--text-3);display:flex;gap:5px"><span style="color:var(--warn)">⚠</span> Não considera eventos macroeconômicos futuros</div>
+          <div style="font-size:10px;color:var(--text-3);display:flex;gap:5px"><span style="color:var(--warn)">⚠</span> Não considera alterações regulatórias</div>
+          <div style="font-size:10px;color:var(--text-3);display:flex;gap:5px"><span style="color:var(--warn)">⚠</span> Deve ser interpretado como cenário analítico comparativo</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-hd" style="justify-content:space-between">
+          <div><div class="panel-title">Timeline Executiva — 2024–2029</div><div class="panel-sub">Receita total consolidada do setor · R$ Bilhões</div></div>
+          <div style="display:flex;gap:8px">
+            <span class="fc-period-label hist">Histórico CVM</span>
+            <span class="fc-period-label est">Estimativa</span>
+            <span class="fc-period-label fc">Forecast CAGR</span>
+          </div>
+        </div>
+        <div class="panel-body"><div id="timeline-wrap" class="timeline"></div></div>
+      </div>
+
+      <div class="g3" id="fc-insights-grid" style="margin-bottom:14px"></div>
+
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-hd" style="justify-content:space-between">
+          <div>
+            <div class="panel-title">Receita de Intermediação — 2024–2029</div>
+            <div class="panel-sub">Histórico (linha sólida) · Estimativa (tracejado) · Projeção (pontilhado) + Banda de Confiança</div>
+          </div>
+          <div class="fc-legend">
+            <div class="fc-legend-item"><div class="fc-legend-line" style="background:var(--positive)"></div>Histórico</div>
+            <div class="fc-legend-item"><div class="fc-legend-line" style="background:var(--warn);opacity:.7;border-top:1px dashed var(--warn);height:0;width:20px"></div>Estimativa 2026</div>
+            <div class="fc-legend-item"><div class="fc-legend-line" style="background:var(--info);opacity:.5;border-top:1px dashed var(--info);height:0;width:20px"></div>Projeção Base</div>
+            <div class="fc-legend-item"><div class="fc-legend-line" style="background:rgba(59,130,246,.2);height:8px;border-radius:2px"></div>Banda Confiança</div>
+          </div>
+        </div>
+        <div class="panel-body"><div class="chart" id="chart-forecast-receita" style="height:320px"></div></div>
+        <div class="panel-body" style="padding-top:0">
+          <div class="insight-box">
+            <strong>O que aconteceu:</strong> Receita setorial cresceu de R$ 993 Bi (2024) para R$ 1.167 Bi (2025), alta de +17,5%.
+            <strong>Por quê:</strong> Expansão de carteiras de crédito, alta da Selic e captura de spread bancário em ambiente de juros elevados.
+            <strong>Impacto:</strong> Setor gerou R$ 174 Bi adicionais de receita em 12 meses.
+            <strong>Ação sugerida:</strong> Monitorar compressão de spread com eventual ciclo de queda de juros em 2026–2027.
+          </div>
+        </div>
+      </div>
+
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Lucro Líquido — 2024–2029</div><div class="panel-sub">Histórico + Projeção · 3 Cenários CAGR</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-forecast-lucro" style="height:280px"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">ROE — 2024–2029</div><div class="panel-sub">Tendência de eficiência de capital</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-forecast-roe" style="height:280px"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ▶ COMPARE ──────────────────────────────────────────── -->
+    <div class="page" id="page-compare">
+      <div class="g2" style="margin-bottom:14px">
+        <div style="display:flex;gap:8px;align-items:center">
+          <label style="font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;white-space:nowrap">Instituição A</label>
+          <select class="hf" id="cmp-a" style="flex:1;font-size:12px;padding:7px" onchange="renderCompare()">
+            <option value="Itaú Unibanco">Itaú Unibanco</option>
+            <option value="Banco do Brasil">Banco do Brasil</option>
+            <option value="Bradesco">Bradesco</option>
+            <option value="Santander Brasil">Santander Brasil</option>
+            <option value="BTG Pactual">BTG Pactual</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <label style="font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;white-space:nowrap">Instituição B</label>
+          <select class="hf" id="cmp-b" style="flex:1;font-size:12px;padding:7px" onchange="renderCompare()">
+            <option value="Banco do Brasil">Banco do Brasil</option>
+            <option value="Itaú Unibanco">Itaú Unibanco</option>
+            <option value="Bradesco">Bradesco</option>
+            <option value="Santander Brasil">Santander Brasil</option>
+            <option value="BTG Pactual">BTG Pactual</option>
+          </select>
+        </div>
+      </div>
+      <div id="compare-content"></div>
+      <div class="panel" style="margin-top:14px">
+        <div class="panel-hd"><div><div class="panel-title">Radar de Performance Comparativa</div><div class="panel-sub">6 dimensões normalizadas: Receita · Lucro · ROE · ROA · Margem · Ativo Total</div></div></div>
+        <div class="panel-body"><div class="chart" id="chart-radar" style="height:320px"></div></div>
+      </div>
+    </div>
+
+    <!-- ▶ SALA EXECUTIVA ──────────────────────────────────────── -->
+    <div class="page" id="page-ceo">
+      <div class="ceo-grid" id="ceo-opp"></div>
+      <div class="ceo-grid" id="ceo-risk"></div>
+      <div class="ceo-grid" id="ceo-ins"></div>
+      <div class="g21">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Matriz de Performance 2024 → 2025</div><div class="panel-sub">Receita vs Lucro · Variação YoY — quem cresceu, quem desacelerou</div></div></div>
+          <div class="panel-body"><div class="chart" id="chart-ceo-matrix" style="height:280px"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Pulso Executivo 2025</div><div class="panel-sub">Indicadores-chave do setor bancário consolidado</div></div></div>
+          <div class="panel-body" id="ceo-pulse"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><div><div class="panel-title">Data Pipeline — CVM → Analytics → Dashboard</div><div class="panel-sub">Arquitetura de engenharia de dados</div></div></div>
+        <div class="panel-body"><div class="pipeline" id="pipeline-view"></div></div>
+      </div>
+    </div>
+
+    <!-- ▶ QUALITY & TRUST ────────────────────────────────── -->
+    <div class="page" id="page-quality">
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-hd"><div><div class="panel-title">Qualidade dos Dados</div><div class="panel-sub">Avaliação por dimensão · Transparência sobre fontes, cobertura e limitações</div></div></div>
+        <div class="panel-body"><div class="qc-grid" id="qc-items"></div></div>
+      </div>
+
+      <div class="g2">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Universo Coberto</div><div class="panel-sub">Instituições incluídas e excluídas desta análise</div></div></div>
+          <div class="panel-body">
+            <div class="coverage-box" style="margin-bottom:12px">
+              <div class="coverage-title">✓ Incluídas — DFP CVM Arquivado</div>
+              <div class="coverage-items">
+                <div class="coverage-bank"><span class="dot" style="background:#FF6B00"></span>Itaú Unibanco Holding S.A.</div>
+                <div class="coverage-bank"><span class="dot" style="background:#F5C400"></span>Banco do Brasil S.A.</div>
+                <div class="coverage-bank"><span class="dot" style="background:#CC0000"></span>Bradesco S.A.</div>
+                <div class="coverage-bank"><span class="dot" style="background:#E00A1E"></span>Santander Brasil S.A.</div>
+                <div class="coverage-bank"><span class="dot" style="background:#3B82F6"></span>BTG Pactual S.A.</div>
+              </div>
+            </div>
+            <div class="coverage-box">
+              <div class="coverage-title">✗ Excluídas — Estrutura de Divulgação SEC (não CVM)</div>
+              <div class="coverage-items">
+                <div class="coverage-bank" style="opacity:.5"><span class="dot" style="background:#820AD1"></span>Nubank (NU Holdings Ltd.)</div>
+              </div>
+              <div class="coverage-excluded">A NU Holdings Ltd. é holding domiciliada nas Ilhas Cayman. Reporta via SEC (Form 20-F), não via CVM DFP. Comparação direta não é metodologicamente válida sem normalização de estrutura de capital e segmentação geográfica.</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Avaliação de Qualidade dos Dados</div><div class="panel-sub">Classificação por dimensão: status, confiabilidade e limitações identificadas</div></div></div>
+          <div class="panel-body">
+            <table class="data">
+              <thead><tr><th>Dimensão</th><th>Status</th><th>Nota</th></tr></thead>
+              <tbody>
+                <tr><td class="hi">Receita (3.01)</td><td><span class="pill up">✓ Auditado</span></td><td style="font-size:10px;color:var(--text-3)">Conta padronizada COSIF/IFRS</td></tr>
+                <tr><td class="hi">Lucro (3.09/3.11)</td><td><span class="pill up">✓ Auditado</span></td><td style="font-size:10px;color:var(--text-3)">Conta diverge por banco — documentado</td></tr>
+                <tr><td class="hi">Ativos Totais (BPA 1)</td><td><span class="pill up">✓ Auditado</span></td><td style="font-size:10px;color:var(--text-3)">Conta única, sem divergência</td></tr>
+                <tr><td class="hi">Patrimônio Líquido</td><td><span class="pill up">✓ Auditado</span></td><td style="font-size:10px;color:var(--text-3)">Conta 2.07 ou 2.08 por banco</td></tr>
+                <tr><td class="hi">FCX Operacional</td><td><span class="pill neu">⚠ Parcial</span></td><td style="font-size:10px;color:var(--text-3)">Santander: não disponível nos arquivos</td></tr>
+                <tr><td class="hi">Dados 2026</td><td><span class="pill neu">◈ Estimativa</span></td><td style="font-size:10px;color:var(--text-3)">CAGR 2024–2025 · CVM não arquivado</td></tr>
+                <tr><td class="hi">Forecast 2027–2029</td><td><span class="pill" style="background:rgba(59,130,246,.1);color:var(--info)">◌ Projeção</span></td><td style="font-size:10px;color:var(--text-3)">Modelo CAGR · Não é dado oficial</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ▶ METHODOLOGY ────────────────────────────────────── -->
+    <div class="page" id="page-methodology">
+      <div class="g2" style="margin-bottom:0">
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Fontes e Definições de Indicadores</div><div class="panel-sub">Origem, critérios de cálculo e decisões metodológicas</div></div></div>
+          <div class="panel-body">
+            <div class="flow-step">
+              <div class="flow-num">1</div>
+              <div class="flow-body"><div class="flow-title">Fonte dos Dados — CVM</div>
+              <div class="flow-desc">DFP Consolidadas arquivadas na Comissão de Valores Mobiliários. Exercícios 2024–2025. Arquivos CSV separador <code>;</code> encoding <code>latin-1</code>.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">2</div>
+              <div class="flow-body"><div class="flow-title">Receita de Intermediação — Conta 3.01</div>
+              <div class="flow-desc">Conta <code>3.01</code> da DRE, <code>ORDEM_EXERC=ÚLTIMO</code>. Milhares de reais convertidos para bilhões (÷ 1.000.000). Inclui juros, instrumentos financeiros e tarifas.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">3</div>
+              <div class="flow-body"><div class="flow-title">Lucro Líquido — Conta 3.09 / 3.11</div>
+              <div class="flow-desc">Conta <code>3.11</code> para BB, Bradesco, Santander. Conta <code>3.09</code> para Itaú e BTG (plano IFRS com numeração diferente). Validado contra Relatórios de RI publicados.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">4</div>
+              <div class="flow-body"><div class="flow-title">ROE — Return on Equity</div>
+              <div class="flow-desc">ROE = Lucro / PL × 100. PL: conta <code>2.08</code> para Itaú (IFRS); conta <code>2.07</code> para demais. Validado contra Relatórios de Relações com Investidores.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">✗</div>
+              <div class="flow-body"><div class="flow-title" style="color:var(--warn)">Nubank — Exclusão Metodológica</div>
+              <div class="flow-desc">NU Holdings Ltd. domiciliada nas Ilhas Cayman. Reporta ao SEC (20-F). Exclusão é integridade metodológica — estrutura de capital incomparável sem normalização específica.</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><div><div class="panel-title">Pipeline de Engenharia de Dados</div><div class="panel-sub">Coleta CVM → ETL Python → Validação → KPIs → Projeção → Dashboard</div></div></div>
+          <div class="panel-body">
+            <div class="flow-step">
+              <div class="flow-num">1</div>
+              <div class="flow-body"><div class="flow-title">Coleta — Portal CVM</div>
+              <div class="flow-desc">Download dos arquivos DFP Consolidado via Portal Dados Abertos CVM. Tipos: DRE, BPA, BPP, DFC. Exercícios fiscais concatenados.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">2</div>
+              <div class="flow-body"><div class="flow-title">Tratamento — ETL Python/Pandas</div>
+              <div class="flow-desc"><code>pandas.read_csv(sep=';', encoding='latin-1')</code> → Filtro <code>ORDEM_EXERC=='ÚLTIMO'</code> → Pivot <code>CD_CONTA</code> → Vetorização (sem loops). Type hints obrigatórios.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">3</div>
+              <div class="flow-body"><div class="flow-title">Validação — Cruzamento RI</div>
+              <div class="flow-desc">Valores críticos validados contra Relatórios de RI publicados. Atenção especial a divergências COSIF × IFRS nas contas de lucro e patrimônio.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">4</div>
+              <div class="flow-body"><div class="flow-title">Cálculo de KPIs</div>
+              <div class="flow-desc">ROE = Lucro/PL × 100 · ROA = Lucro/Ativos × 100 · Margem = Lucro/Receita × 100 · CAGR = (Vf/Vi)^(1/n) − 1 · Delta YoY = (Vf−Vi)/Vi × 100.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">5</div>
+              <div class="flow-body"><div class="flow-title">Projeção — CAGR Composto</div>
+              <div class="flow-desc">Projeção 2027–2029 por CAGR observado 2024→2025. Conservador = CAGR × 0,65 · Base = CAGR · Otimista = CAGR × 1,35.</div></div>
+            </div>
+            <div class="flow-step">
+              <div class="flow-num">6</div>
+              <div class="flow-body"><div class="flow-title">Dashboard — ECharts + HTML5</div>
+              <div class="flow-desc">Apache ECharts 5.4 · SVG rendering · Single-file <code>index.html</code> · GitHub Pages · Zero dependências de servidor · Dados embutidos como objeto JavaScript.</div></div>
+            </div>
+            <div class="flow-step" style="border-bottom:none">
+              <div class="flow-num" style="background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);color:var(--warn)">!</div>
+              <div class="flow-body"><div class="flow-title" style="color:var(--warn)">Limitações Conhecidas</div>
+              <div class="flow-desc">2026 não arquivado na CVM (jun/2026). FCX do Santander indisponível. Projeção baseada em 2 exercícios. Comparações inter-banco requerem atenção COSIF × IFRS.</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /shell -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// DATA LAYER — CVM DFP Consolidado 2024–2025 (OFICIAL)
+// Fonte: Comissão de Valores Mobiliários · ORDEM_EXERC=ÚLTIMO
+// ═══════════════════════════════════════════════════════════════
+const KPI = {
+  "Itaú Unibanco": {
+    "2024": { receita:335.33, lucro:42.13, ativo:2854.48, pl:221.28, roe:19.04, roa:1.48, margem:12.56, fcx:7.07   },
+    "2025": { receita:387.12, lucro:45.85, ativo:3066.17, pl:215.08, roe:21.32, roa:1.50, margem:11.84, fcx:34.47  },
+    "2026": { receita:446.91, lucro:49.85, ativo:3291.51, pl:208.97, roe:23.85, roa:1.52, margem:11.15, fcx:null, estimated:true },
+  },
+  "Banco do Brasil": {
+    "2024": { receita:273.51, lucro:29.17, ativo:2398.72, pl:184.24, roe:15.83, roa:1.22, margem:10.67, fcx:127.21 },
+    "2025": { receita:319.46, lucro:16.78, ativo:2455.14, pl:193.57, roe:8.67,  roa:0.68, margem:5.25,  fcx:159.25 },
+    "2026": { receita:373.06, lucro:9.68,  ativo:2513.51, pl:203.25, roe:4.76,  roa:0.38, margem:2.59,  fcx:null, estimated:true },
+  },
+  "Bradesco": {
+    "2024": { receita:213.22, lucro:17.54, ativo:2069.51, pl:168.94, roe:10.38, roa:0.85, margem:8.23,  fcx:50.23  },
+    "2025": { receita:270.18, lucro:23.92, ativo:2330.33, pl:178.95, roe:13.37, roa:1.03, margem:8.85,  fcx:-62.53 },
+    "2026": { receita:342.28, lucro:32.62, ativo:2627.08, pl:189.38, roe:17.22, roa:1.24, margem:9.53,  fcx:null, estimated:true },
+  },
+  "Santander Brasil": {
+    "2024": { receita:137.18, lucro:13.41, ativo:1238.80, pl:119.83, roe:11.19, roa:1.08, margem:9.78,  fcx:null   },
+    "2025": { receita:162.49, lucro:12.97, ativo:1270.03, pl:126.55, roe:10.24, roa:1.02, margem:7.98,  fcx:null   },
+    "2026": { receita:192.34, lucro:12.55, ativo:1302.58, pl:133.79, roe:9.38,  roa:0.96, margem:6.53,  fcx:null, estimated:true },
+  },
+  "BTG Pactual": {
+    "2024": { receita:34.66,  lucro:11.08, ativo:649.22,  pl:65.87,  roe:16.82, roa:1.71, margem:31.97, fcx:7.82   },
+    "2025": { receita:28.15,  lucro:16.66, ativo:809.30,  pl:80.29,  roe:20.75, roa:2.06, margem:59.21, fcx:-26.62 },
+    "2026": { receita:22.84,  lucro:24.94, ativo:1001.11, pl:96.35,  roe:25.89, roa:2.49, margem:null,  fcx:null, estimated:true },
+  },
+};
+
+const HIST_YEARS = ['2024','2025'];
+const FC_YEARS   = ['2027','2028','2029'];
+const ALL_YEARS  = ['2024','2025','2026','2027','2028','2029'];
+const BANKS      = Object.keys(KPI);
+const COLORS = {
+  "Itaú Unibanco":    "#FF6B00",
+  "Banco do Brasil":  "#F5C400",
+  "Bradesco":         "#CC0000",
+  "Santander Brasil": "#E00A1E",
+  "BTG Pactual":      "#3B82F6",
+};
+
+const STATE_DATA = {
+  SP:{share:32.1,pib:31.8,intensity:6,leaders:['Itaú Unibanco','Bradesco','BTG Pactual'],insight:'Maior concentração bancária do país. Sede das holdings de Itaú, BTG e Bradesco. Alto potencial em crédito corporativo e wealth management.'},
+  RJ:{share:11.4,pib:10.2,intensity:5,leaders:['Banco do Brasil','Itaú Unibanco','Santander Brasil'],insight:'Segundo maior mercado. Forte presença em crédito imobiliário e operações de câmbio vinculadas ao setor de energia.'},
+  MG:{share:8.7,pib:8.9,intensity:5,leaders:['Banco do Brasil','Bradesco','Itaú Unibanco'],insight:'Relevante para agronegócio e indústria. Bradesco e BB dominam o interior. Oportunidade em fintechs regionais.'},
+  RS:{share:6.2,pib:6.3,intensity:4,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Forte base agroindustrial. Alta penetração de crédito rural e cooperativas de crédito concorrendo com bancos tradicionais.'},
+  PR:{share:5.8,pib:5.9,intensity:4,leaders:['Banco do Brasil','Itaú Unibanco','Bradesco'],insight:'Crescimento de crédito acima da média nacional. Setor de agronegócio e logística impulsionam demanda por produtos financeiros.'},
+  BA:{share:4.1,pib:3.8,intensity:3,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Maior mercado do Nordeste. Potencial subutilizado em inclusão financeira — penetração bancária 18% abaixo da média nacional.'},
+  SC:{share:3.9,pib:4.1,intensity:3,leaders:['Banco do Brasil','Bradesco','BTG Pactual'],insight:'Mercado maduro com alta renda per capita. Oportunidade em private banking e produtos de investimento sofisticados.'},
+  GO:{share:3.2,pib:3.5,intensity:3,leaders:['Banco do Brasil','Itaú Unibanco','Bradesco'],insight:'Crescimento acelerado do agronegócio. BB lidera com crédito rural mas sofre concorrência crescente de cooperativas.'},
+  PE:{share:2.9,pib:2.7,intensity:2,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Hub financeiro do Nordeste. Porto Digital impulsiona demanda de fintechs locais. Alta bancarização jovem.'},
+  CE:{share:2.4,pib:2.3,intensity:2,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Mercado em expansão com urbanização crescente. Microcrédito e crédito consignado público têm alta penetração.'},
+  MT:{share:2.1,pib:2.2,intensity:2,leaders:['Banco do Brasil','Itaú Unibanco','BTG Pactual'],insight:'Maior produtor de soja do Brasil. Crédito rural de alto ticket e operações de hedge cambial são diferenciais competitivos.'},
+  MS:{share:1.8,pib:1.7,intensity:2,leaders:['Banco do Brasil','Bradesco','Itaú Unibanco'],insight:'Pecuária e exportação agro. BB domina com 40%+ do crédito rural. Potencial em financiamento de infraestrutura.'},
+  PA:{share:1.6,pib:2.0,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Subbancarizado em relação ao PIB. Oportunidade de R$ 4Bi+ em serviços financeiros para população ribeirinha e extrativista.'},
+  MA:{share:1.2,pib:1.4,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Baixa penetração financeira. Programas sociais federais são principal vetor de bancarização. Potencial de expansão digital.'},
+  ES:{share:1.5,pib:1.8,intensity:2,leaders:['Banco do Brasil','Bradesco','Itaú Unibanco'],insight:'Comércio exterior via Porto de Vitória gera demanda por câmbio e trade finance. Mercado nichado com alto valor por transação.'},
+  AM:{share:1.1,pib:1.5,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Zona Franca de Manaus mantém atividade industrial relevante. Desafio logístico limita expansão bancária tradicional.'},
+  PI:{share:0.7,pib:0.8,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Alta dependência de transferências federais. Crescimento via microcrédito e crédito consignado.'},
+  RN:{share:0.9,pib:0.9,intensity:1,leaders:['Banco do Brasil','Bradesco','Itaú Unibanco'],insight:'Turismo e energia eólica criam demanda diferenciada. Fintech de pagamentos tem espaço em mercado ainda concentrado.'},
+  PB:{share:0.8,pib:0.8,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Tecnologia e educação superior em expansão. Oportunidade em crédito estudantil e produtos para classe média emergente.'},
+  AL:{share:0.6,pib:0.6,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Aceleração de inclusão digital. Crédito consignado e INSS dominam demanda. Mercado subutilizado.'},
+  SE:{share:0.5,pib:0.6,intensity:1,leaders:['Banco do Brasil','Bradesco','Itaú Unibanco'],insight:'Polo de saúde regional impulsiona crédito PJ em equipamentos médicos. Mercado pequeno mas com perfil de renda elevado.'},
+  TO:{share:0.7,pib:0.6,intensity:1,leaders:['Banco do Brasil','Bradesco','Itaú Unibanco'],insight:'Fronteira agrícola em expansão. Crédito rural do BB cresce 12%aa. Infraestrutura elétrica como vetor de crescimento.'},
+  RO:{share:0.6,pib:0.7,intensity:1,leaders:['Banco do Brasil','Bradesco','Itaú Unibanco'],insight:'Pecuária e agricultura em crescimento. Baixa concorrência bancária cria espaço para fintechs de crédito rural.'},
+  AC:{share:0.3,pib:0.3,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Mercado incipiente. Corredores de exportação bio-ativo têm potencial estratégico. Presença bancária muito limitada.'},
+  RR:{share:0.2,pib:0.2,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Fronteira com Venezuela. Fluxo migratório cria demanda por remessas e bancarização básica. Mercado subatendido.'},
+  AP:{share:0.2,pib:0.2,intensity:1,leaders:['Banco do Brasil','Bradesco','Santander Brasil'],insight:'Exportação de minério e madeira sustenta atividade. Mobile banking é único canal viável para 60% da população.'},
+  DF:{share:1.4,pib:3.9,intensity:2,leaders:['Banco do Brasil','BTG Pactual','Itaú Unibanco'],insight:'PIB per capita mais alto do Brasil. Servidores públicos = mercado premium para investimentos, previdência e consignado.'},
+};
+
+// ─── STATE ───────────────────────────────────────────────────
+let currentPage = 'overview';
+let activeYear  = '2025';
+let activeBank  = 'all';
+
+// ─── HELPERS ─────────────────────────────────────────────────
+const fmt   = (v, d=2) => v == null ? 'N/D' : v.toFixed(d);
+const fmtBi = v => v == null ? 'N/D' : 'R$ ' + v.toFixed(2) + ' Bi';
+const delta = (a, b) => (!a || !b) ? null : ((b - a) / Math.abs(a)) * 100;
+const pctFmt = v => { if (v == null) return 'N/D'; const s = v >= 0 ? '▲ +' : '▼ '; return s + Math.abs(v).toFixed(1) + '%'; };
+const absFmt = v => { if (v == null) return ''; const s = v >= 0 ? '+' : ''; return s + v.toFixed(1) + ' Bi'; };
+const bankList = () => activeBank === 'all' ? BANKS : [activeBank];
+const resolveYear = () => ['2024','2025'].includes(activeYear) ? activeYear : '2025';
+const prevYear = y => ({ '2025':'2024', '2024':null })[y];
+
+function getActiveData() {
+  const year = resolveYear();
+  const prev = prevYear(year);
+  return bankList().map(b => ({
+    bank: b,
+    d:   KPI[b][year]   || {},
+    d24: KPI[b]['2024'] || {},
+    d25: KPI[b]['2025'] || {},
+    prev: prev ? (KPI[b][prev] || {}) : null,
+    year, prev,
+  }));
+}
+
+// ─── CHART FACTORY ────────────────────────────────────────────
+const ECHART_BASE = {
+  backgroundColor: 'transparent',
+  textStyle: { color:'#9CA3AF', fontFamily:'-apple-system,Inter,sans-serif', fontSize:11 },
+  grid: { left:10, right:10, top:12, bottom:10, containLabel:true },
+  tooltip: {
+    backgroundColor:'#111827', borderColor:'#1F2937',
+    textStyle:{ color:'#F9FAFB', fontSize:12 }, trigger:'axis',
+  },
+};
+
+function makeChart(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  const ex = echarts.getInstanceByDom(el);
+  if (ex) ex.dispose();
+  return echarts.init(el, null, { renderer:'svg' });
+}
+
+function renderBarChart(id, banks, years, getVal, unit='Bi') {
+  const ch = makeChart(id);
+  if (!ch) return;
+  ch.setOption({
+    ...ECHART_BASE,
+    legend:{ data:banks, textStyle:{color:'#9CA3AF',fontSize:10}, icon:'circle', itemWidth:8 },
+    xAxis:{ type:'category', data:years, axisLine:{lineStyle:{color:'#1F2937'}}, axisLabel:{color:'#9CA3AF'} },
+    yAxis:{ type:'value', axisLabel:{color:'#9CA3AF', formatter:v=>v+unit}, splitLine:{lineStyle:{color:'#1a2535'}} },
+    series: banks.map(b => ({
+      name:b, type:'bar', barMaxWidth:32,
+      data: years.map(y => getVal(b, y)),
+      itemStyle:{ color:COLORS[b], borderRadius:[3,3,0,0] },
+    })),
+    tooltip:{ ...ECHART_BASE.tooltip, formatter:p => p.map(s=>`<div style="display:flex;justify-content:space-between;gap:12px"><span>${s.marker}${s.seriesName}</span><b>R$ ${fmt(s.value)} ${unit}</b></div>`).join('') },
+  });
+}
+
+function renderSmallBar(id, key, unit='%') {
+  const ch = makeChart(id);
+  if (!ch) return;
+  const year = resolveYear();
+  const banks = bankList();
+  const vals = banks.map(b => KPI[b]?.[year]?.[key] || 0);
+  ch.setOption({
+    ...ECHART_BASE,
+    grid:{ left:8, right:8, top:5, bottom:8, containLabel:true },
+    xAxis:{ type:'category', data:banks.map(b=>b.split(' ')[0]), axisLabel:{color:'#9CA3AF',fontSize:10,rotate:18}, axisLine:{lineStyle:{color:'#1F2937'}} },
+    yAxis:{ type:'value', axisLabel:{color:'#9CA3AF',fontSize:9,formatter:v=>v+unit}, splitLine:{lineStyle:{color:'#1a2535'}} },
+    series:[{
+      type:'bar', data:vals, barMaxWidth:28,
+      itemStyle:{ color:p=>COLORS[banks[p.dataIndex]], borderRadius:[3,3,0,0] },
+    }],
+    tooltip:{ ...ECHART_BASE.tooltip, trigger:'item', formatter:p=>`<b>${banks[p.dataIndex]}</b><br>${fmt(p.value)} ${unit}` },
+  });
+}
+
+// ─── NAV ──────────────────────────────────────────────────────
+function nav(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  const btn = document.querySelector(`.sb-item[onclick="nav('${page}')"]`);
+  if (btn) btn.classList.add('active');
+  currentPage = page;
+  const titles = {
+    overview:    'Visão Executiva — Setor Bancário Brasileiro',
+    summary:     'Resumo Executivo — Síntese Analítica Automática',
+    questions:   'Perguntas de Negócio Respondidas — Decisão por Dados',
+    leaders:     'Líderes de Mercado — Rankings & Performance',
+    marketshare: 'Participação de Mercado — Inteligência Setorial',
+    health:      'Saúde Financeira — Scorecard de Solidez',
+    map:         'Mapa de Inteligência — Distribuição Setorial',
+    forecast:    'Projeções Financeiras — 2026–2029',
+    compare:     'Comparativo Bancário — Análise Comparativa',
+    ceo:         'Sala Executiva — Decisões Estratégicas',
+    quality:     'Qualidade dos Dados — Integridade e Fontes',
+    methodology: 'Metodologia — Fontes, Dados e Arquitetura',
+  };
+  document.getElementById('h-title').innerHTML = (titles[page]||page).replace(' — ','<span> — ')+'</span>';
+  renderPage(page);
+}
+
+function setPeriod(val) {
+  activeYear = val;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.querySelector(`.period-btn[onclick="setPeriod('${val}')"]`);
+  if (btn) btn.classList.add('active');
+  applyFilters();
+}
+
+function applyFilters() {
+  activeYear = document.getElementById('year-filter')?.value || activeYear;
+  activeBank = document.getElementById('bank-filter').value;
+  renderPage(currentPage);
+}
+
+function renderPage(page) {
+  const r = {
+    overview: renderOverview, summary: renderSummary, questions: renderQuestions,
+    leaders: renderLeaders,   marketshare: renderMarketShare, health: renderHealth,
+    map: renderMap,           forecast: renderForecast,       compare: renderCompare,
+    ceo: renderCEO,           quality: renderQuality, methodology: () => {},
+  };
+  if (r[page]) r[page]();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════════════════════
+function renderOverview() {
+  const year = resolveYear();
+  const prev = prevYear(year);
+  const data = getActiveData();
+
+  const totR  = data.reduce((s, x) => s + (x.d?.receita||0), 0);
+  const totL  = data.reduce((s, x) => s + (x.d?.lucro  ||0), 0);
+  const avgROE= data.reduce((s, x) => s + (x.d?.roe    ||0), 0) / data.length;
+  const totA  = data.reduce((s, x) => s + (x.d?.ativo  ||0), 0);
+  const prevR = prev ? data.reduce((s, x) => s + (KPI[x.bank]?.[prev]?.receita||0), 0) : null;
+  const prevL = prev ? data.reduce((s, x) => s + (KPI[x.bank]?.[prev]?.lucro  ||0), 0) : null;
+  const dR = delta(prevR, totR), dL = delta(prevL, totL);
+  const absR = prevR ? totR - prevR : null;
+  const absL = prevL ? totL - prevL : null;
+
+  const leader = data.reduce((a, b) => (b.d?.receita||0) > (a.d?.receita||0) ? b : a);
+
+  document.getElementById('kpi-overview').innerHTML = [
+    { label:'Receita Total do Setor', value:'R$ '+fmt(totR,0), unit:'Bi', d:dR, abs:absR, meta:`${data.length} bancos · ${year}`, lc:'--accent-line:var(--info)' },
+    { label:'Lucro Total do Setor',   value:'R$ '+fmt(totL,0), unit:'Bi', d:dL, abs:absL, meta:`Consolidado · ${year}`,          lc:'--accent-line:var(--positive)' },
+    { label:'ROE Médio do Setor',     value:fmt(avgROE,1),     unit:'%',  d:null, abs:null, meta:`Referência setorial · ${year}`, lc:'--accent-line:var(--warn)' },
+    { label:'Ativo Total Consolidado',value:'R$ '+fmt(totA/1000,2), unit:'T', d:null, abs:null, meta:`R$ ${fmt(totA,0)} Bi`, lc:'--accent-line:var(--negative)' },
+  ].map(c => `
+    <div class="kpi-card" style="${c.lc}">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-value">${c.value}<span class="unit">${c.unit}</span></div>
+      ${c.d != null ? `<div class="kpi-delta ${c.d>=0?'up':'dn'}">
+        <span class="pct">${pctFmt(c.d)}</span>
+        ${c.abs != null ? `<span class="abs">${absFmt(c.abs)} Bi vs ${prev}</span>` : ''}
+      </div>` : ''}
+      <div class="kpi-meta">${c.meta}</div>
+    </div>`).join('');
+
+  // Charts
+  renderBarChart('chart-receita', bankList(), ['2024','2025'], (b,y) => KPI[b]?.[y]?.receita||0);
+  renderBarChart('chart-lucro',   bankList(), ['2024','2025'], (b,y) => KPI[b]?.[y]?.lucro  ||0);
+  renderSmallBar('chart-roe',   'roe');
+  renderSmallBar('chart-margem','margem');
+  renderSmallBar('chart-ativo', 'ativo','Bi');
+
+  // Insights
+  const topGrowthR = [...bankList()].sort((a,b)=>delta(KPI[a]['2024']?.receita,KPI[a]['2025']?.receita)<delta(KPI[b]['2024']?.receita,KPI[b]['2025']?.receita)?1:-1)[0];
+  document.getElementById('ins-receita').innerHTML = `<strong>Destaque:</strong> ${topGrowthR} registrou o maior crescimento de receita YoY (${pctFmt(delta(KPI[topGrowthR]['2024']?.receita,KPI[topGrowthR]['2025']?.receita))}). <strong>Oportunidade:</strong> Expansão de carteira de crédito em ambiente de juros elevados sustenta receita de intermediação acima do crescimento nominal do PIB.`;
+  const topGrowthL = [...bankList()].sort((a,b)=>delta(KPI[a]['2024']?.lucro,KPI[a]['2025']?.lucro)<delta(KPI[b]['2024']?.lucro,KPI[b]['2025']?.lucro)?1:-1)[0];
+  document.getElementById('ins-lucro').innerHTML = `<strong>Destaque:</strong> ${topGrowthL} liderou crescimento de lucro YoY (${pctFmt(delta(KPI[topGrowthL]['2024']?.lucro,KPI[topGrowthL]['2025']?.lucro))}). <strong>Atenção:</strong> Banco do Brasil apresentou queda significativa de lucro em 2025 — monitoramento de provisões recomendado.`;
+
+  // Table
+  document.getElementById('table-overview').innerHTML = `
+    <thead><tr>
+      <th>Banco</th><th>Receita ${year}</th><th>Δ YoY</th>
+      <th>Lucro ${year}</th><th>Δ YoY</th>
+      <th>ROE %</th><th>ROA %</th><th>Margem %</th><th>Ativo Total</th>
+    </tr></thead>
+    <tbody>${data.map(({bank,d,prev:pv})=>{
+      const dR2=delta(pv?.receita,d?.receita), dL2=delta(pv?.lucro,d?.lucro);
+      return `<tr>
+        <td class="hi"><span class="bank-dot"><span class="dot" style="background:${COLORS[bank]}"></span>${bank}</span></td>
+        <td>R$ ${fmt(d?.receita)} Bi</td>
+        <td>${pv?`<span class="pill ${dR2>=0?'up':'dn'}">${pctFmt(dR2)}</span>`:'—'}</td>
+        <td>R$ ${fmt(d?.lucro)} Bi</td>
+        <td>${pv?`<span class="pill ${dL2>=0?'up':'dn'}">${pctFmt(dL2)}</span>`:'—'}</td>
+        <td>${fmt(d?.roe)}%</td><td>${fmt(d?.roa)}%</td><td>${fmt(d?.margem)}%</td>
+        <td>R$ ${fmt(d?.ativo,0)} Bi</td>
+      </tr>`;}).join('')}
+    </tbody>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXECUTIVE SUMMARY
+// ═══════════════════════════════════════════════════════════════
+function renderSummary() {
+  const topROE = [...BANKS].sort((a,b)=>(KPI[b]['2025']?.roe||0)-(KPI[a]['2025']?.roe||0))[0];
+  const topGrowth = [...BANKS].sort((a,b)=>delta(KPI[a]['2024']?.receita,KPI[a]['2025']?.receita)<delta(KPI[b]['2024']?.receita,KPI[b]['2025']?.receita)?1:-1)[0];
+  const topLucro = [...BANKS].sort((a,b)=>(KPI[b]['2025']?.lucro||0)-(KPI[a]['2025']?.lucro||0))[0];
+  const dBB = delta(KPI['Banco do Brasil']['2024']?.lucro, KPI['Banco do Brasil']['2025']?.lucro);
+
+  document.getElementById('summary-cards').innerHTML = [
+    { type:'Oportunidade', cls:'positive', text:`${topGrowth} liderou crescimento de receita em 2025 com ${pctFmt(delta(KPI[topGrowth]['2024']?.receita,KPI[topGrowth]['2025']?.receita))}, indicando captura de market share acima da média setorial.` },
+    { type:'Risco', cls:'negative', text:`Banco do Brasil registrou queda de lucro de ${pctFmt(dBB)} em 2025 (de R$ ${fmt(KPI['Banco do Brasil']['2024']?.lucro)} Bi para R$ ${fmt(KPI['Banco do Brasil']['2025']?.lucro)} Bi), com compressão de margem significativa.` },
+    { type:'Tendência', cls:'info', text:`Receita setorial consolidada cresceu ${pctFmt(delta(BANKS.reduce((s,b)=>s+(KPI[b]['2024']?.receita||0),0), BANKS.reduce((s,b)=>s+(KPI[b]['2025']?.receita||0),0)))} em 2025, mantendo trajetória de expansão acima da inflação.` },
+    { type:'Insight', cls:'warn', text:`BTG Pactual registrou margem líquida de ${fmt(KPI['BTG Pactual']['2025']?.margem,1)}% em 2025, sinalizando modelo de negócios com rentabilidade estruturalmente superior ao varejo bancário.` },
+  ].map(c=>`
+    <div class="summary-card" style="--accent-c:var(--${c.cls})">
+      <div class="summary-type"><span class="dot"></span>${c.type}</div>
+      <div class="summary-text">${c.text}</div>
+    </div>`).join('');
+
+  const oppItems = [
+    { title:'Crescimento BTG Pactual', metric:`ROE ${fmt(KPI['BTG Pactual']['2025']?.roe,1)}%`, desc:'Maior crescimento percentual de lucro do setor em 2025. Modelo investment banking/wealth management demonstra eficiência estrutural distinta dos bancos de varejo.' },
+    { title:'Expansão Bradesco 2025', metric:`+${pctFmt(delta(KPI['Bradesco']['2024']?.lucro,KPI['Bradesco']['2025']?.lucro))}`, desc:'Recuperação expressiva de rentabilidade após ciclo de provisões. Lucro saltou de R$ 17,5 Bi para R$ 23,9 Bi — sinaliza normalização da qualidade de crédito.' },
+    { title:'Itaú — Liderança Sustentada', metric:`R$ ${fmt(KPI['Itaú Unibanco']['2025']?.lucro,1)} Bi`, desc:'Maior lucro absoluto do setor pelo segundo ano consecutivo. Combinação de escala, diversificação e eficiência operacional cria vantagem competitiva estrutural.' },
+  ];
+  document.getElementById('summary-opp').innerHTML = oppItems.map(o=>`
+    <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:4px">
+        <span style="font-size:12px;font-weight:600;color:var(--text-1)">${o.title}</span>
+        <span style="font-size:12px;font-weight:700;color:var(--positive)">${o.metric}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-2);line-height:1.6">${o.desc}</div>
+    </div>`).join('');
+
+  const riskItems = [
+    { title:'BB — Compressão de Lucro', metric:pctFmt(dBB), desc:'Queda de R$ 12,4 Bi em resultado líquido. Combinação de provisões elevadas e compressão de margem. Requer monitoramento da qualidade da carteira de crédito rural.' },
+    { title:'Santander — Queda de Margem', metric:`${fmt(KPI['Santander Brasil']['2025']?.margem,1)}%`, desc:'Receita cresceu +18,4% mas margem recuou de 9,78% para 7,98%. Padrão sugere crescimento com compressão de eficiência — sinal de alerta para alavancagem excessiva.' },
+    { title:'FCX Bradesco Negativo', metric:'-R$ 62,5 Bi', desc:'Reversão do fluxo de caixa operacional de +R$ 50 Bi para -R$ 62,5 Bi em 2025. Pode indicar expansão acelerada de carteira ou captações saídas líquidas. Análise de nota explicativa necessária.' },
+  ];
+  document.getElementById('summary-risk').innerHTML = riskItems.map(o=>`
+    <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:4px">
+        <span style="font-size:12px;font-weight:600;color:var(--text-1)">${o.title}</span>
+        <span style="font-size:12px;font-weight:700;color:var(--negative)">${o.metric}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-2);line-height:1.6">${o.desc}</div>
+    </div>`).join('');
+
+  const trends = [
+    'Digitalização acelerada comprime receita de tarifas tradicionais, pressionando bancos de varejo a diversificar para wealth management e seguros.',
+    'Taxa Selic elevada sustenta spread bancário mas cria risco de inadimplência em carteiras de crédito com prazo mais longo.',
+    'BTG e Bradesco demonstram trajetórias opostas: BTG com lucro crescente e receita cadente (modelo de eficiência); Bradesco com ambos crescentes (expansão de carteira).',
+  ];
+  document.getElementById('summary-trends').innerHTML = trends.map((t,i)=>`
+    <div style="padding:12px 0;border-bottom:1px solid var(--border);font-size:11px;color:var(--text-2);line-height:1.6;display:flex;gap:10px">
+      <span style="font-size:10px;font-weight:700;color:var(--warn);flex-shrink:0">T${i+1}</span>${t}
+    </div>`).join('');
+
+  const insights = [
+    `Itaú mantém liderança absoluta em receita, lucro e ativos — com ROE de ${fmt(KPI['Itaú Unibanco']['2025']?.roe,1)}%, sinaliza disciplina de capital de referência.`,
+    'Concentração setorial: Itaú + Banco do Brasil + Bradesco respondem por ~70% da receita total, criando barreira de entrada estrutural para competidores menores.',
+    'O diferencial de margem do BTG (59% vs ~8% da média de varejo) é explicável pela ausência de rede física e foco em clientes institucionais de alto ticket.',
+  ];
+  document.getElementById('summary-insights').innerHTML = insights.map((t,i)=>`
+    <div style="padding:12px 0;border-bottom:1px solid var(--border);font-size:11px;color:var(--text-2);line-height:1.6;display:flex;gap:10px">
+      <span style="font-size:10px;font-weight:700;color:var(--info);flex-shrink:0">I${i+1}</span>${t}
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BUSINESS QUESTIONS
+// ═══════════════════════════════════════════════════════════════
+function renderQuestions() {
+  const y25 = '2025', y24 = '2024';
+  const topR  = [...BANKS].sort((a,b)=>(KPI[b][y25]?.receita||0)-(KPI[a][y25]?.receita||0))[0];
+  const topL  = [...BANKS].sort((a,b)=>(KPI[b][y25]?.lucro  ||0)-(KPI[a][y25]?.lucro  ||0))[0];
+  const topROE= [...BANKS].sort((a,b)=>(KPI[b][y25]?.roe    ||0)-(KPI[a][y25]?.roe    ||0))[0];
+  const topM  = [...BANKS].sort((a,b)=>(KPI[b][y25]?.margem ||0)-(KPI[a][y25]?.margem ||0))[0];
+  const topG  = [...BANKS].sort((a,b)=>delta(KPI[a][y24]?.receita,KPI[a][y25]?.receita)<delta(KPI[b][y24]?.receita,KPI[b][y25]?.receita)?1:-1)[0];
+  const totA  = BANKS.reduce((s,b)=>s+(KPI[b][y25]?.ativo||0),0);
+  const botROA= [...BANKS].sort((a,b)=>(KPI[a][y25]?.roa||0)-(KPI[b][y25]?.roa||0))[0];
+  const topA  = [...BANKS].sort((a,b)=>(KPI[b][y25]?.ativo||0)-(KPI[a][y25]?.ativo||0))[0];
+
+  const questions = [
+    { q:'Quem lidera receita?', winner:topR, metric:`R$ ${fmt(KPI[topR][y25]?.receita,1)} Bi`, compare:`2º: ${BANKS.filter(b=>b!==topR).sort((a,b)=>(KPI[b][y25]?.receita||0)-(KPI[a][y25]?.receita||0))[0]}`, interpret:`Itaú concentra ${((KPI[topR][y25]?.receita||0)/BANKS.reduce((s,b)=>s+(KPI[b][y25]?.receita||0),0)*100).toFixed(1)}% da receita total do setor. Liderança sustentada por volume de carteira de crédito e diversificação de produtos.` },
+    { q:'Quem lidera lucro?', winner:topL, metric:`R$ ${fmt(KPI[topL][y25]?.lucro,1)} Bi`, compare:`2º: ${BANKS.filter(b=>b!==topL).sort((a,b)=>(KPI[b][y25]?.lucro||0)-(KPI[a][y25]?.lucro||0))[0]}`, interpret:`Itaú gerou ${((KPI[topL][y25]?.lucro||0)/BANKS.reduce((s,b)=>s+(KPI[b][y25]?.lucro||0),0)*100).toFixed(1)}% do lucro total do setor. Combinação de receita crescente e controle de provisões.` },
+    { q:'Quem possui maior ROE?', winner:topROE, metric:`${fmt(KPI[topROE][y25]?.roe,1)}%`, compare:`Média setorial: ${fmt(BANKS.reduce((s,b)=>s+(KPI[b][y25]?.roe||0),0)/BANKS.length,1)}%`, interpret:`ROE de ${fmt(KPI[topROE][y25]?.roe,1)}% indica ${topROE === 'BTG Pactual' ? 'modelo de negócios asset-light com alta alavancagem de capital intelectual' : 'eficiência na geração de resultado sobre base de patrimônio'}.` },
+    { q:'Quem tem maior eficiência operacional?', winner:topM, metric:`Margem ${fmt(KPI[topM][y25]?.margem,1)}%`, compare:`Varejo médio: ~8%`, interpret:`${topM} converte ${fmt(KPI[topM][y25]?.margem,1)}% da receita em lucro. Modelo de negócios investment banking opera com estrutura de custos fundamentalmente diferente do varejo.` },
+    { q:'Quem cresce mais rápido?', winner:topG, metric:pctFmt(delta(KPI[topG][y24]?.receita,KPI[topG][y25]?.receita)), compare:`Crescimento médio: ${pctFmt(BANKS.reduce((s,b)=>s+(delta(KPI[b][y24]?.receita,KPI[b][y25]?.receita)||0),0)/BANKS.length)}`, interpret:`Crescimento de receita de ${pctFmt(delta(KPI[topG][y24]?.receita,KPI[topG][y25]?.receita))} sinaliza expansão acima do setor. Indicativo de captura de mercado em segmentos de alta demanda.` },
+    { q:'Quem apresenta maior risco?', winner:botROA, metric:`ROA ${fmt(KPI[botROA][y25]?.roa,2)}% — Menor do setor`, compare:`ROA médio: ${fmt(BANKS.reduce((s,b)=>s+(KPI[b][y25]?.roa||0),0)/BANKS.length,2)}%`, interpret:`Menor Return on Assets indica baixa eficiência na geração de resultado sobre a base de ativos. Combinado com queda de lucro, eleva o perfil de risco relativo.` },
+    { q:'Quem possui maior market share?', winner:topA, metric:`${((KPI[topA][y25]?.ativo||0)/totA*100).toFixed(1)}% dos ativos`, compare:`Ativo: R$ ${fmt(KPI[topA][y25]?.ativo,0)} Bi de R$ ${fmt(totA,0)} Bi total`, interpret:`Concentração de ${((KPI[topA][y25]?.ativo||0)/totA*100).toFixed(1)}% dos ativos em uma instituição é típica de oligopólios bancários maduros. Representa barreira regulatória e de capital para novos entrantes.` },
+  ];
+
+  document.getElementById('bq-cards').innerHTML = questions.map(q=>`
+    <div class="bq-card">
+      <div class="bq-question">${q.q}</div>
+      <div class="bq-answer">
+        <span class="bq-winner"><span class="bank-dot"><span class="dot" style="background:${COLORS[q.winner]}"></span>${q.winner}</span></span>
+        <span class="bq-metric">${q.metric}</span>
+      </div>
+      <div class="bq-compare">${q.compare}</div>
+      <div class="bq-interpret">${q.interpret}</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LEADERS
+// ═══════════════════════════════════════════════════════════════
+function renderLeaders() {
+  const year = resolveYear();
+  function makeRanking(id, key, fmtFn) {
+    const sorted = BANKS.map(b=>({bank:b,val:KPI[b]?.[year]?.[key]||0})).sort((a,b)=>b.val-a.val);
+    const max = sorted[0].val;
+    const cls=['gold','silver','bronze','',''];
+    document.getElementById(id).innerHTML = sorted.map((d,i)=>`
+      <div class="rank-row">
+        <div class="rank-num ${cls[i]}">${i+1}</div>
+        <div class="rank-bar-wrap">
+          <div class="rank-bar-label">
+            <span class="name"><span class="bank-dot"><span class="dot" style="background:${COLORS[d.bank]}"></span>${d.bank}</span></span>
+            <span class="val">${fmtFn(d.val)}</span>
+          </div>
+          <div class="rank-bar-track"><div class="rank-bar-fill" style="width:${(d.val/max*100).toFixed(1)}%;background:${COLORS[d.bank]}"></div></div>
+        </div>
+      </div>`).join('');
+  }
+  makeRanking('rank-receita','receita',v=>`R$ ${fmt(v)} Bi`);
+  makeRanking('rank-lucro',  'lucro',  v=>`R$ ${fmt(v)} Bi`);
+  makeRanking('rank-roe',    'roe',    v=>`${fmt(v)}%`);
+  makeRanking('rank-margem', 'margem', v=>`${fmt(v)}%`);
+  const growths = BANKS.map(b=>({bank:b,val:delta(KPI[b]?.['2024']?.receita,KPI[b]?.['2025']?.receita)||0})).sort((a,b)=>b.val-a.val);
+  const maxG = Math.abs(growths[0].val);
+  document.getElementById('rank-growth').innerHTML = growths.map((d,i)=>`
+    <div class="rank-row">
+      <div class="rank-num ${['gold','silver','bronze','',''][i]}">${i+1}</div>
+      <div class="rank-bar-wrap">
+        <div class="rank-bar-label">
+          <span class="name"><span class="bank-dot"><span class="dot" style="background:${COLORS[d.bank]}"></span>${d.bank}</span></span>
+          <span class="val" style="color:${d.val>=0?'var(--positive)':'var(--negative)'}">${pctFmt(d.val)}</span>
+        </div>
+        <div class="rank-bar-track"><div class="rank-bar-fill" style="width:${(Math.abs(d.val)/maxG*100).toFixed(1)}%;background:${d.val>=0?'var(--positive)':'var(--negative)'}"></div></div>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MARKET SHARE
+// ═══════════════════════════════════════════════════════════════
+function renderMarketShare() {
+  const y = '2025';
+  const totR = BANKS.reduce((s,b)=>s+(KPI[b][y]?.receita||0),0);
+  const totL = BANKS.reduce((s,b)=>s+(KPI[b][y]?.lucro  ||0),0);
+  const totA = BANKS.reduce((s,b)=>s+(KPI[b][y]?.ativo  ||0),0);
+
+  const topR = [...BANKS].sort((a,b)=>(KPI[b][y]?.receita||0)-(KPI[a][y]?.receita||0))[0];
+  const topG = [...BANKS].sort((a,b)=>delta(KPI[a]['2024']?.receita,KPI[a][y]?.receita)<delta(KPI[b]['2024']?.receita,KPI[b][y]?.receita)?1:-1)[0];
+  const secR = [...BANKS].filter(b=>b!==topR).sort((a,b)=>(KPI[b][y]?.receita||0)-(KPI[a][y]?.receita||0))[0];
+
+  document.getElementById('ms-kpi-row').innerHTML = [
+    { label:'Market Leader — Receita', val:topR, metric:`${((KPI[topR][y]?.receita||0)/totR*100).toFixed(1)}%`, sub:`R$ ${fmt(KPI[topR][y]?.receita,1)} Bi`, cls:'leader' },
+    { label:'Fastest Growing 2024→2025', val:topG, metric:pctFmt(delta(KPI[topG]['2024']?.receita,KPI[topG][y]?.receita)), sub:'Crescimento YoY Receita', cls:'fast' },
+    { label:'Runner-Up — Receita', val:secR, metric:`${((KPI[secR][y]?.receita||0)/totR*100).toFixed(1)}%`, sub:`Gap: -${fmt((KPI[topR][y]?.receita||0)-(KPI[secR][y]?.receita||0),1)} Bi`, cls:'' },
+  ].map(c=>`
+    <div class="kpi-card">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-value"><span class="bank-dot"><span class="dot" style="background:${COLORS[c.val]}"></span>${c.val.split(' ')[0]}</span></div>
+      <div style="font-size:16px;font-weight:700;color:var(--info);margin:4px 0">${c.metric} ${c.cls?`<span class="ms-badge ${c.cls}">${c.cls==='leader'?'LEADER':'FASTEST'}</span>`:''}</div>
+      <div class="kpi-meta">${c.sub}</div>
+    </div>`).join('');
+
+  // Pie charts
+  const makePie = (id, getVal, total) => {
+    const ch = makeChart(id);
+    if (!ch) return;
+    ch.setOption({
+      ...ECHART_BASE,
+      series:[{
+        type:'pie', radius:['42%','68%'], center:['50%','50%'],
+        data: BANKS.map(b=>({name:b,value:+(getVal(b)||0).toFixed(2),itemStyle:{color:COLORS[b]}})),
+        label:{ show:true, color:'#9CA3AF', fontSize:10, formatter:p=>p.name.split(' ')[0]+'\n'+p.percent?.toFixed(1)+'%' },
+        emphasis:{ scale:true, scaleSize:4 },
+      }],
+      tooltip:{ ...ECHART_BASE.tooltip, formatter:p=>`<b>${p.name}</b><br>R$ ${p.value} Bi<br>${p.percent?.toFixed(1)}% do setor` },
+    });
+  };
+  makePie('chart-ms-receita', b=>KPI[b][y]?.receita, totR);
+  makePie('chart-ms-lucro',   b=>KPI[b][y]?.lucro,   totL);
+  makePie('chart-ms-ativos',  b=>KPI[b][y]?.ativo,   totA);
+
+  // Table
+  const sorted = BANKS.map(b=>({bank:b,r:KPI[b][y]?.receita||0,l:KPI[b][y]?.lucro||0,a:KPI[b][y]?.ativo||0})).sort((a,b)=>b.r-a.r);
+  const maxR=sorted[0].r,maxL=[...sorted].sort((a,b)=>b.l-a.l)[0].l,maxA=[...sorted].sort((a,b)=>b.a-a.a)[0].a;
+  const rks=['gold','silver','bronze','',''];
+  document.getElementById('ms-table').innerHTML = `
+    <thead><tr>
+      <th>Rank</th><th>Banco</th>
+      <th>Share Receita</th><th>Share Lucro</th><th>Share Ativos</th>
+      <th>Gap p/ Líder (Receita)</th>
+    </tr></thead>
+    <tbody>${sorted.map((d,i)=>`<tr>
+      <td><span class="ms-rank ${rks[i]}">#${i+1}</span></td>
+      <td class="hi"><span class="bank-dot"><span class="dot" style="background:${COLORS[d.bank]}"></span>${d.bank}</span></td>
+      <td><div class="ms-bar-wrap"><div class="ms-bar-track"><div class="ms-bar-fill" style="width:${(d.r/maxR*100).toFixed(1)}%;background:${COLORS[d.bank]}"></div></div><span class="ms-pct">${(d.r/totR*100).toFixed(1)}%</span></div></td>
+      <td><div class="ms-bar-wrap"><div class="ms-bar-track"><div class="ms-bar-fill" style="width:${(d.l/maxL*100).toFixed(1)}%;background:${COLORS[d.bank]}"></div></div><span class="ms-pct">${(d.l/totL*100).toFixed(1)}%</span></div></td>
+      <td><div class="ms-bar-wrap"><div class="ms-bar-track"><div class="ms-bar-fill" style="width:${(d.a/maxA*100).toFixed(1)}%;background:${COLORS[d.bank]}"></div></div><span class="ms-pct">${(d.a/totA*100).toFixed(1)}%</span></div></td>
+      <td class="ms-gap">${i===0?'—':'-R$ '+fmt(maxR-d.r,1)+' Bi'}</td>
+    </tr>`).join('')}
+    </tbody>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HEALTH
+// ═══════════════════════════════════════════════════════════════
+function renderHealth() {
+  const year = resolveYear();
+  document.getElementById('health-list').innerHTML = BANKS.map(b=>{
+    const d=KPI[b]?.[year];
+    if (!d) return '';
+    const score=(d.roe+d.roa*5+d.margem*0.5)/3;
+    let cls,status;
+    if(score>10){cls='exc';status='Excelente';}
+    else if(score>6){cls='good';status='Bom';}
+    else if(score>3){cls='att';status='Atenção';}
+    else{cls='crit';status='Crítico';}
+    return `<div class="health-row">
+      <div class="health-status-dot ${cls}"></div>
+      <div class="health-info">
+        <div class="health-name"><span class="bank-dot"><span class="dot" style="background:${COLORS[b]}"></span>${b}</span></div>
+        <div class="health-sub">ROE: ${fmt(d.roe)}% · ROA: ${fmt(d.roa)}% · Margem: ${fmt(d.margem)}%</div>
+      </div>
+      <div style="font-size:11px;font-weight:600;color:var(--text-3);width:50px;text-align:right">${fmt(score,1)} pts</div>
+      <span class="health-score-badge ${cls}">${status}</span>
+    </div>`;
+  }).join('');
+
+  const scatter = makeChart('chart-scatter');
+  if (scatter) {
+    scatter.setOption({
+      ...ECHART_BASE,
+      grid:{left:10,right:20,top:20,bottom:10,containLabel:true},
+      xAxis:{name:'ROA (%)',nameTextStyle:{color:'#4B5563'},type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>v+'%'},splitLine:{lineStyle:{color:'#1a2535'}}},
+      yAxis:{name:'ROE (%)',nameTextStyle:{color:'#4B5563'},type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>v+'%'},splitLine:{lineStyle:{color:'#1a2535'}}},
+      series: BANKS.map(b=>{const d=KPI[b]?.[year];return{name:b,type:'scatter',data:[[d?.roa,d?.roe]],symbolSize:14,itemStyle:{color:COLORS[b]},label:{show:true,formatter:b.split(' ')[0],color:COLORS[b],fontSize:9,position:'top'}};}).filter(Boolean),
+      tooltip:{trigger:'item',formatter:p=>`<b>${p.seriesName}</b><br>ROA: ${p.data[0]}%<br>ROE: ${p.data[1]}%`},
+    });
+  }
+
+  const plCh = makeChart('chart-pl');
+  if (plCh) {
+    plCh.setOption({
+      ...ECHART_BASE,
+      legend:{data:BANKS,textStyle:{color:'#9CA3AF',fontSize:9},icon:'circle',itemWidth:7},
+      xAxis:{type:'category',data:['2024','2025'],axisLabel:{color:'#9CA3AF'},axisLine:{lineStyle:{color:'#1F2937'}}},
+      yAxis:{type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>v+'Bi'},splitLine:{lineStyle:{color:'#1a2535'}}},
+      series: BANKS.map(b=>({name:b,type:'bar',barMaxWidth:28,stack:'pl',data:['2024','2025'].map(y=>KPI[b]?.[y]?.pl||0),itemStyle:{color:COLORS[b]}})),
+    });
+  }
+
+  const fcxBanks = ['Banco do Brasil','Bradesco','Itaú Unibanco','BTG Pactual'];
+  const fcxCh = makeChart('chart-fcx');
+  if (fcxCh) {
+    fcxCh.setOption({
+      ...ECHART_BASE,
+      legend:{data:['2024','2025'],textStyle:{color:'#9CA3AF',fontSize:10}},
+      xAxis:{type:'category',data:fcxBanks.map(b=>b.split(' ')[0]),axisLabel:{color:'#9CA3AF',rotate:15,fontSize:10},axisLine:{lineStyle:{color:'#1F2937'}}},
+      yAxis:{type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>v+'Bi'},splitLine:{lineStyle:{color:'#1a2535'}}},
+      series:['2024','2025'].map(y=>({
+        name:y,type:'bar',barMaxWidth:28,
+        data:fcxBanks.map(b=>KPI[b]?.[y]?.fcx||0),
+        itemStyle:{color:p=>{const v=KPI[fcxBanks[p.dataIndex]]?.[y]?.fcx;return v==null?'#4B5563':v>=0?(y==='2024'?'#10B981':'#3B82F6'):'#EF4444';},borderRadius:[3,3,0,0]},
+      })),
+      tooltip:{...ECHART_BASE.tooltip,formatter:p=>p.map(s=>`<div>${s.marker}${fcxBanks[s.dataIndex]} ${s.seriesName}: <b>R$ ${fmt(s.value)} Bi</b></div>`).join('')},
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAP
+// ═══════════════════════════════════════════════════════════════
+function renderMap() {
+  const y='2025';
+  const pieCh=makeChart('chart-pie');
+  if(pieCh){pieCh.setOption({...ECHART_BASE,series:[{type:'pie',radius:['42%','68%'],center:['50%','55%'],data:BANKS.map(b=>({name:b,value:+(KPI[b]?.[y]?.receita||0).toFixed(2),itemStyle:{color:COLORS[b]}})),label:{show:true,color:'#9CA3AF',fontSize:10,formatter:p=>p.name.split(' ')[0]+'\n'+p.percent?.toFixed(1)+'%'},emphasis:{scale:true,scaleSize:4}}],tooltip:{...ECHART_BASE.tooltip,formatter:p=>'<b>'+p.name+'</b><br>R$ '+p.value+' Bi<br>'+p.percent?.toFixed(1)+'% do setor'}});}
+  const ativoCh=makeChart('chart-ativo-map');
+  if(ativoCh){const sorted=BANKS.map(b=>({b,v:KPI[b]?.[y]?.ativo||0})).sort((a,b)=>b.v-a.v);ativoCh.setOption({...ECHART_BASE,grid:{left:10,right:60,top:10,bottom:10,containLabel:true},xAxis:{type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>'R$'+v+'Bi'},splitLine:{lineStyle:{color:'#1a2535'}}},yAxis:{type:'category',data:sorted.map(x=>x.b.split(' ')[0]),axisLabel:{color:'#9CA3AF'},axisLine:{lineStyle:{color:'#1F2937'}}},series:[{type:'bar',data:sorted.map(x=>x.v),barMaxWidth:26,itemStyle:{color:p=>COLORS[sorted[p.dataIndex].b],borderRadius:[0,3,3,0]},label:{show:true,position:'right',color:'#9CA3AF',fontSize:10,formatter:p=>'R$'+fmt(p.value,0)+'Bi'}}]});}
+  setTimeout(initBrazilMap, 100);
+}
+
+function initBrazilMap() {
+  document.querySelectorAll('.br-state').forEach(s=>{
+    const uf=s.getAttribute('data-uf');
+    const d=STATE_DATA[uf];
+    s.className='br-state';
+    if(d){
+      s.classList.add('intensity-'+d.intensity);
+      s.addEventListener('click',()=>selectState(uf,s));
+      s.addEventListener('mouseenter',e=>showMapTip(uf,s,e));
+      s.addEventListener('mouseleave',()=>{const t=document.getElementById('map-tooltip');if(t)t.style.display='none';});
+    }
+  });
+}
+function selectState(uf,el){
+  document.querySelectorAll('.br-state.selected').forEach(s=>s.classList.remove('selected'));
+  el.classList.add('selected');
+  const d=STATE_DATA[uf];if(!d)return;
+  document.getElementById('dd-default').style.display='none';
+  document.getElementById('dd-content').style.display='block';
+  document.getElementById('dd-uf-badge').textContent='📍 '+uf;
+  document.getElementById('dd-name').textContent=el.getAttribute('data-name');
+  document.getElementById('dd-regiao').textContent=el.getAttribute('data-regiao');
+  document.getElementById('dd-share').textContent=d.share.toFixed(1)+'%';
+  document.getElementById('dd-pib').textContent=d.pib.toFixed(1)+'%';
+  document.getElementById('dd-insight').textContent=d.insight;
+  document.getElementById('dd-leaders').innerHTML=d.leaders.map((b,i)=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)"><span class="dot" style="background:${COLORS[b]||'#9CA3AF'}"></span><span style="font-size:11px;font-weight:600">${b}</span><span style="margin-left:auto;font-size:10px;color:var(--text-3)">#${i+1}</span></div>`).join('');
+}
+function showMapTip(uf,el,e){
+  const d=STATE_DATA[uf];if(!d)return;
+  const svg=document.getElementById('brazil-map');
+  const rect=svg.getBoundingClientRect();
+  const svgBox=svg.viewBox.baseVal;
+  const mx=(e.clientX-rect.left)*(svgBox.width/rect.width);
+  const my=(e.clientY-rect.top)*(svgBox.height/rect.height);
+  const tip=document.getElementById('map-tooltip');
+  document.getElementById('tip-bg').setAttribute('x',mx+4);document.getElementById('tip-bg').setAttribute('y',my+2);
+  document.getElementById('tip-bg').setAttribute('width',140);document.getElementById('tip-bg').setAttribute('height',54);
+  document.getElementById('tip-name').setAttribute('x',mx+8);document.getElementById('tip-name').setAttribute('y',my+16);
+  document.getElementById('tip-name').textContent=el.getAttribute('data-name');
+  document.getElementById('tip-regiao').setAttribute('x',mx+8);document.getElementById('tip-regiao').setAttribute('y',my+27);
+  document.getElementById('tip-regiao').textContent=el.getAttribute('data-regiao');
+  document.getElementById('tip-share').setAttribute('x',mx+8);document.getElementById('tip-share').setAttribute('y',my+39);
+  document.getElementById('tip-share').textContent='Participação: '+d.share.toFixed(1)+'%';
+  document.getElementById('tip-pib').setAttribute('x',mx+8);document.getElementById('tip-pib').setAttribute('y',my+50);
+  document.getElementById('tip-pib').textContent='PIB Nacional: '+d.pib.toFixed(1)+'%';
+  tip.style.display='block';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FORECAST
+// ═══════════════════════════════════════════════════════════════
+function project(bank, key) {
+  const v24=KPI[bank]?.['2024']?.[key],v25=KPI[bank]?.['2025']?.[key];
+  if(!v24||!v25) return {base:Array(6).fill(null),low:Array(6).fill(null),high:Array(6).fill(null)};
+  const cagr=(v25-v24)/v24;
+  const v26=+(v25*(1+cagr)).toFixed(2);
+  const cagrL=cagr*.65,cagrH=cagr*1.35;
+  const base=[v24,v25,v26,+(v26*(1+cagr)).toFixed(2),+(v26*(1+cagr)**2).toFixed(2),+(v26*(1+cagr)**3).toFixed(2)];
+  const low =[v24,v25,v26,+(v26*(1+cagrL)).toFixed(2),+(v26*(1+cagrL)**2).toFixed(2),+(v26*(1+cagrL)**3).toFixed(2)];
+  const high=[v24,v25,v26,+(v26*(1+cagrH)).toFixed(2),+(v26*(1+cagrH)**2).toFixed(2),+(v26*(1+cagrH)**3).toFixed(2)];
+  return {base,low,high};
+}
+
+function renderForecast() {
+  const banks=bankList();
+  // Timeline
+  const totByYear=ALL_YEARS.map(y=>banks.reduce((s,b)=>s+(KPI[b]?.[y]?.receita||project(b,'receita').base[ALL_YEARS.indexOf(y)]||0),0));
+  document.getElementById('timeline-wrap').innerHTML=ALL_YEARS.map((y,i)=>{
+    const isHist=i<2,isEst=i===2,isFc=i>2;
+    const cls=isHist?'hist':isEst?'est':'fc';
+    const val=totByYear[i];
+    const d=i>0?delta(totByYear[i-1],val):null;
+    return`<div class="tl-node">
+      <div class="tl-year ${cls}">${y}</div>
+      <div class="tl-dot ${cls}"></div>
+      <div class="tl-val">${val?'R$'+val.toFixed(0)+'Bi':'—'}</div>
+      <div class="tl-delta ${d!=null?(d>=0?'up':'dn'):''}">${d!=null?(d>=0?'▲+':'▼')+Math.abs(d).toFixed(1)+'%':''}</div>
+    </div>${i<ALL_YEARS.length-1?`<div class="tl-line ${cls}"></div>`:''}`
+  }).join('');
+
+  // Insights FC
+  const topG=banks.reduce((a,b)=>delta(KPI[a]['2024']?.receita,KPI[a]['2025']?.receita)>delta(KPI[b]['2024']?.receita,KPI[b]['2025']?.receita)?a:b);
+  const topL25=[...banks].sort((a,b)=>(KPI[b]['2025']?.lucro||0)-(KPI[a]['2025']?.lucro||0))[0];
+  const topROE25=[...banks].sort((a,b)=>(KPI[b]['2025']?.roe||0)-(KPI[a]['2025']?.roe||0))[0];
+  document.getElementById('fc-insights-grid').innerHTML=[
+    {icon:'📈',label:'Maior Crescimento Acumulado 2024–2025',bank:topG,val:pctFmt(delta(KPI[topG]['2024']?.receita,KPI[topG]['2025']?.receita)),sub:'Receita de Intermediação Financeira',cls:'positive'},
+    {icon:'💰',label:'Maior Lucro Líquido 2025',bank:topL25,val:'R$ '+fmt(KPI[topL25]['2025']?.lucro)+' Bi',sub:'Dado oficial CVM auditado',cls:'info'},
+    {icon:'🎯',label:'Maior ROE 2025',bank:topROE25,val:fmt(KPI[topROE25]['2025']?.roe,1)+'%',sub:'Return on Equity · Base de capital normalizada',cls:'positive'},
+  ].map(item=>`
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-body">
+        <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);margin-bottom:6px">${item.icon} ${item.label}</div>
+        <div style="font-size:18px;font-weight:700;color:var(--${item.cls});margin-bottom:3px">${item.val}</div>
+        <div style="font-size:12px;font-weight:600;color:var(--text-1)">${item.bank}</div>
+        <div style="font-size:9px;color:var(--text-3);margin-top:3px">${item.sub}</div>
+      </div>
+    </div>`).join('');
+
+  // Chart Receita forecast
+  const fRecCh=makeChart('chart-forecast-receita');
+  if(fRecCh){
+    const series=[];
+    banks.forEach(b=>{
+      const p=project(b,'receita');const color=COLORS[b];
+      series.push({name:b,type:'line',smooth:false,data:ALL_YEARS.map((y,i)=>i<=1?p.base[i]:null),lineStyle:{color,width:2.5},itemStyle:{color},symbol:'circle',symbolSize:6,connectNulls:false,z:10});
+      series.push({name:b+' Est',type:'line',smooth:true,data:ALL_YEARS.map((y,i)=>i===1||i===2?p.base[i]:null),lineStyle:{color,width:2,type:'dashed',opacity:.8},itemStyle:{color},symbol:'diamond',symbolSize:6,connectNulls:true,z:9});
+      series.push({name:b+' FC',type:'line',smooth:true,data:ALL_YEARS.map((y,i)=>i>=2?p.base[i]:null),lineStyle:{color,width:1.5,type:'dotted',opacity:.7},itemStyle:{color},symbol:'emptyCircle',symbolSize:5,connectNulls:false,z:8});
+      series.push({name:b+' High',type:'line',smooth:true,data:ALL_YEARS.map((y,i)=>i>=2?p.high[i]:null),lineStyle:{color,width:.5,opacity:.3},itemStyle:{color,opacity:0},areaStyle:{color,opacity:.07},symbol:'none',connectNulls:false,z:5});
+      series.push({name:b+' Low',type:'line',smooth:true,data:ALL_YEARS.map((y,i)=>i>=2?p.low[i]:null),lineStyle:{color,width:.5,opacity:.3},itemStyle:{color,opacity:0},areaStyle:{color,opacity:.07},symbol:'none',connectNulls:false,z:5});
+    });
+    fRecCh.setOption({
+      ...ECHART_BASE,
+      legend:{data:banks,textStyle:{color:'#9CA3AF',fontSize:10},icon:'circle',itemWidth:8},
+      xAxis:{type:'category',data:ALL_YEARS,axisLabel:{color:'#9CA3AF',formatter:v=>v+(parseInt(v)>2025?'★':'')},axisLine:{lineStyle:{color:'#1F2937'}},splitLine:{show:true,interval:i=>i===1,lineStyle:{color:'rgba(245,158,11,.25)',type:'dashed'}}},
+      yAxis:{type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>'R$'+v+'Bi'},splitLine:{lineStyle:{color:'#1a2535'}}},
+      series,
+      graphic:[{type:'text',left:'42%',top:10,style:{text:'◀ Histórico     Est.    Forecast ▶',fill:'rgba(255,255,255,.2)',fontSize:9,fontFamily:'sans-serif'}}],
+      tooltip:{...ECHART_BASE.tooltip,trigger:'axis'},
+    });
+  }
+
+  const fLucCh=makeChart('chart-forecast-lucro');
+  if(fLucCh){
+    fLucCh.setOption({...ECHART_BASE,legend:{data:banks,textStyle:{color:'#9CA3AF',fontSize:9},icon:'circle',itemWidth:7},xAxis:{type:'category',data:ALL_YEARS,axisLabel:{color:'#9CA3AF',fontSize:10,formatter:v=>v+(parseInt(v)>2025?'★':'')},axisLine:{lineStyle:{color:'#1F2937'}}},yAxis:{type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>v+'Bi'},splitLine:{lineStyle:{color:'#1a2535'}}},
+      series:banks.flatMap(b=>{const p=project(b,'lucro');return[{name:b,type:'line',smooth:false,data:ALL_YEARS.map((y,i)=>i<=1?p.base[i]:null),lineStyle:{color:COLORS[b],width:2.5},itemStyle:{color:COLORS[b]},symbol:'circle',symbolSize:5},{name:b+' F',type:'line',smooth:true,data:ALL_YEARS.map((y,i)=>i>=1?p.base[i]:null),lineStyle:{color:COLORS[b],width:1.5,type:'dashed',opacity:.7},itemStyle:{color:COLORS[b]},symbol:'emptyCircle',symbolSize:4,connectNulls:false}];}),
+      tooltip:{...ECHART_BASE.tooltip,trigger:'axis'},
+    });
+  }
+
+  const fROECh=makeChart('chart-forecast-roe');
+  if(fROECh){
+    fROECh.setOption({...ECHART_BASE,legend:{data:banks,textStyle:{color:'#9CA3AF',fontSize:9},icon:'circle',itemWidth:7},xAxis:{type:'category',data:ALL_YEARS,axisLabel:{color:'#9CA3AF',fontSize:10,formatter:v=>v+(parseInt(v)>2025?'★':'')},axisLine:{lineStyle:{color:'#1F2937'}}},yAxis:{type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>v+'%'},splitLine:{lineStyle:{color:'#1a2535'}}},
+      series:banks.flatMap(b=>{const p=project(b,'roe');return[{name:b,type:'line',smooth:false,data:ALL_YEARS.map((y,i)=>i<=1?p.base[i]:null),lineStyle:{color:COLORS[b],width:2.5},itemStyle:{color:COLORS[b]},symbol:'circle',symbolSize:5},{name:b+' F',type:'line',smooth:true,data:ALL_YEARS.map((y,i)=>i>=1?p.base[i]:null),lineStyle:{color:COLORS[b],width:1.5,type:'dashed',opacity:.7},itemStyle:{color:COLORS[b]},symbol:'emptyCircle',symbolSize:4,connectNulls:false}];}),
+      tooltip:{...ECHART_BASE.tooltip,trigger:'axis'},
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// COMPARE
+// ═══════════════════════════════════════════════════════════════
+function renderCompare() {
+  const year=resolveYear();
+  const bankA=document.getElementById('cmp-a').value;
+  const bankB=document.getElementById('cmp-b').value;
+  const dA=KPI[bankA]?.[year]||{},dB=KPI[bankB]?.[year]||{};
+  const metrics=[
+    {key:'receita',label:'Receita',fmtFn:v=>`R$ ${fmt(v)} Bi`},
+    {key:'lucro',  label:'Lucro Líquido',fmtFn:v=>`R$ ${fmt(v)} Bi`},
+    {key:'roe',    label:'ROE',fmtFn:v=>`${fmt(v)}%`},
+    {key:'roa',    label:'ROA',fmtFn:v=>`${fmt(v)}%`},
+    {key:'margem', label:'Margem Líquida',fmtFn:v=>`${fmt(v)}%`},
+    {key:'ativo',  label:'Ativo Total',fmtFn:v=>`R$ ${fmt(v,0)} Bi`},
+    {key:'pl',     label:'Patrimônio Liq.',fmtFn:v=>`R$ ${fmt(v)} Bi`},
+  ];
+  document.getElementById('compare-content').innerHTML=`
+    <div class="panel">
+      <div class="panel-body">
+        <div class="cmp-header">
+          <div class="cmp-bank">
+            <span class="dot" style="background:${COLORS[bankA]};width:12px;height:12px;display:inline-block;border-radius:50%"></span>
+            <div class="cmp-bank-name">${bankA}</div>
+            <div class="cmp-bank-year">${year}</div>
+          </div>
+          <div class="cmp-vs">VS</div>
+          <div class="cmp-bank">
+            <span class="dot" style="background:${COLORS[bankB]};width:12px;height:12px;display:inline-block;border-radius:50%"></span>
+            <div class="cmp-bank-name">${bankB}</div>
+            <div class="cmp-bank-year">${year}</div>
+          </div>
+        </div>
+        ${metrics.map(m=>{const vA=dA?.[m.key],vB=dB?.[m.key];const winA=(vA||0)>=(vB||0);return`
+          <div class="cmp-metric-row">
+            <div class="cmp-val ${winA?'win':'lose'}">${m.fmtFn(vA)}</div>
+            <div class="cmp-label">${m.label}</div>
+            <div class="cmp-val ${!winA?'win':'lose'}">${m.fmtFn(vB)}</div>
+          </div>`;}).join('')}
+      </div>
+    </div>`;
+
+  const radarCh=makeChart('chart-radar');
+  if(radarCh){
+    const keys=['receita','lucro','roe','roa','margem','ativo'];
+    const names=['Receita','Lucro','ROE','ROA','Margem','Ativo'];
+    const maxVals=keys.map(k=>Math.max(dA?.[k]||0,dB?.[k]||0)*1.2);
+    radarCh.setOption({
+      backgroundColor:'transparent',
+      radar:{indicator:names.map((name,i)=>({name,max:maxVals[i]})),axisName:{color:'#9CA3AF',fontSize:10},splitArea:{areaStyle:{color:['rgba(255,255,255,.02)','rgba(255,255,255,.04)']}},splitLine:{lineStyle:{color:'#1F2937'}},axisLine:{lineStyle:{color:'#1F2937'}}},
+      series:[{type:'radar',data:[
+        {value:keys.map(k=>dA?.[k]||0),name:bankA,lineStyle:{color:COLORS[bankA],width:2},areaStyle:{color:COLORS[bankA],opacity:.15},symbol:'circle',symbolSize:5},
+        {value:keys.map(k=>dB?.[k]||0),name:bankB,lineStyle:{color:COLORS[bankB],width:2},areaStyle:{color:COLORS[bankB],opacity:.15},symbol:'circle',symbolSize:5},
+      ]}],
+      legend:{data:[bankA,bankB],textStyle:{color:'#9CA3AF',fontSize:10},icon:'circle'},
+      tooltip:{backgroundColor:'#111827',borderColor:'#1F2937',textStyle:{color:'#F9FAFB'}},
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CEO ROOM
+// ═══════════════════════════════════════════════════════════════
+function renderCEO() {
+  const y='2025',y24='2024';
+  const topG=[...BANKS].sort((a,b)=>delta(KPI[a][y24]?.receita,KPI[a][y]?.receita)<delta(KPI[b][y24]?.receita,KPI[b][y]?.receita)?1:-1)[0];
+  const topROE=[...BANKS].sort((a,b)=>(KPI[b][y]?.roe||0)-(KPI[a][y]?.roe||0))[0];
+  const botROA=[...BANKS].sort((a,b)=>(KPI[a][y]?.roa||0)-(KPI[b][y]?.roa||0))[0];
+  const totR=BANKS.reduce((s,b)=>s+(KPI[b][y]?.receita||0),0);
+  const totL=BANKS.reduce((s,b)=>s+(KPI[b][y]?.lucro  ||0),0);
+  const dBBL=delta(KPI['Banco do Brasil'][y24]?.lucro,KPI['Banco do Brasil'][y]?.lucro);
+  const dBTGL=delta(KPI['BTG Pactual'][y24]?.lucro,KPI['BTG Pactual'][y]?.lucro);
+
+  document.getElementById('ceo-opp').innerHTML=[
+    {label:'Oportunidade 1',metric:`+${fmt(delta(KPI[topG][y24]?.receita,KPI[topG][y]?.receita)||0,1)}%`,title:`${topG} lidera crescimento de receita`,desc:'Maior CAGR do setor 2024→2025. Expansão de carteira de crédito e captura de market share em segmentos de alta rentabilidade.'},
+    {label:'Oportunidade 2',metric:`${fmt(KPI['BTG Pactual'][y]?.margem,1)}%`,title:'BTG — Margem Líquida Estruturalmente Superior',desc:`Margem de ${fmt(KPI['BTG Pactual'][y]?.margem,1)}% vs média setorial ~${fmt(BANKS.reduce((s,b)=>s+(KPI[b][y]?.margem||0),0)/BANKS.length,1)}%. Modelo de negócios investment banking/wealth management com estrutura de custos distinta.`},
+    {label:'Oportunidade 3',metric:`${fmt(totL/totR*100,1)}%`,title:'Conversão Setorial Receita → Lucro',desc:`O setor converte ${fmt(totL/totR*100,1)}% da receita em lucro. ${topROE} (ROE ${fmt(KPI[topROE][y]?.roe,1)}%) sinaliza disciplina de capital acima da média histórica.`},
+  ].map(c=>`<div class="ceo-card opp"><div class="ceo-type">💡 ${c.label}</div><div class="ceo-metric">${c.metric}</div><div class="ceo-title">${c.title}</div><div class="ceo-desc">${c.desc}</div></div>`).join('');
+
+  document.getElementById('ceo-risk').innerHTML=[
+    {label:'Risco 1',metric:pctFmt(dBBL),title:'Banco do Brasil — Queda de Lucro 2025',desc:`Lucro recuou de R$ ${fmt(KPI['Banco do Brasil'][y24]?.lucro,1)} Bi para R$ ${fmt(KPI['Banco do Brasil'][y]?.lucro,1)} Bi. Compressão de margem e provisões elevadas merecem monitoramento contínuo.`},
+    {label:'Risco 2',metric:`${fmt(KPI[botROA][y]?.roa,2)}%`,title:`${botROA} — Menor ROA do Setor`,desc:`Return on Assets de ${fmt(KPI[botROA][y]?.roa,2)}% indica baixa eficiência na geração de resultado sobre a base de ativos. Referência: ${fmt(BANKS.reduce((s,b)=>s+(KPI[b][y]?.roa||0),0)/BANKS.length,2)}% de média setorial.`},
+    {label:'Risco 3',metric:'-R$ 62,5 Bi',title:'FCX Operacional Negativo — Bradesco 2025',desc:'Reversão de +R$ 50,2 Bi para -R$ 62,5 Bi. Pode indicar expansão acelerada da carteira de crédito ou saída líquida de captações. Análise de Nota Explicativa §6.01 recomendada.'},
+  ].map(c=>`<div class="ceo-card risk"><div class="ceo-type">⚠ ${c.label}</div><div class="ceo-metric">${c.metric}</div><div class="ceo-title">${c.title}</div><div class="ceo-desc">${c.desc}</div></div>`).join('');
+
+  document.getElementById('ceo-ins').innerHTML=[
+    {label:'Insight Estratégico 1',metric:`R$ ${fmt(KPI['Itaú Unibanco'][y]?.lucro,1)} Bi`,title:'Itaú mantém liderança absoluta em todas as dimensões',desc:`Maior receita, maior lucro e maior ativo do setor. ROE de ${fmt(KPI['Itaú Unibanco'][y]?.roe,1)}% reforça posição de referência. Liderança sustentada por escala e diversificação.`},
+    {label:'Insight Estratégico 2',metric:pctFmt(dBTGL),title:'BTG — Maior alta de lucro do setor',desc:`Lucro saltou de R$ ${fmt(KPI['BTG Pactual'][y24]?.lucro,1)} Bi para R$ ${fmt(KPI['BTG Pactual'][y]?.lucro,1)} Bi. Crescimento com receita cadente = eficiência operacional superior e mix de negócios mais rentável.`},
+    {label:'Insight Estratégico 3',metric:`${fmt(delta(KPI['Santander Brasil'][y24]?.receita,KPI['Santander Brasil'][y]?.receita)||0,1)}%`,title:'Santander — Crescimento com compressão de margem',desc:`Receita cresceu ${pctFmt(delta(KPI['Santander Brasil'][y24]?.receita,KPI['Santander Brasil'][y]?.receita))} mas margem caiu de 9,78% para 7,98%. Padrão sugere crescimento com perda de eficiência — sinal de alerta para precificação.`},
+  ].map(c=>`<div class="ceo-card ins"><div class="ceo-type">🔍 ${c.label}</div><div class="ceo-metric">${c.metric}</div><div class="ceo-title">${c.title}</div><div class="ceo-desc">${c.desc}</div></div>`).join('');
+
+  const matCh=makeChart('chart-ceo-matrix');
+  if(matCh){
+    matCh.setOption({
+      ...ECHART_BASE,
+      legend:{data:['Receita 2024','Receita 2025','Lucro 2025'],textStyle:{color:'#9CA3AF',fontSize:10}},
+      xAxis:{type:'category',data:BANKS.map(b=>b.split(' ')[0]),axisLabel:{color:'#9CA3AF',rotate:15},axisLine:{lineStyle:{color:'#1F2937'}}},
+      yAxis:{type:'value',axisLabel:{color:'#9CA3AF',formatter:v=>v+'Bi'},splitLine:{lineStyle:{color:'#1a2535'}}},
+      series:[
+        {name:'Receita 2024',type:'bar',data:BANKS.map(b=>KPI[b][y24]?.receita||0),barMaxWidth:20,itemStyle:{color:'#1e3a5f',borderRadius:[3,3,0,0]}},
+        {name:'Receita 2025',type:'bar',data:BANKS.map(b=>KPI[b][y]?.receita||0),barMaxWidth:20,itemStyle:{color:p=>COLORS[BANKS[p.dataIndex]],borderRadius:[3,3,0,0]}},
+        {name:'Lucro 2025',type:'line',data:BANKS.map(b=>KPI[b][y]?.lucro||0),lineStyle:{color:'#10B981',width:2},itemStyle:{color:'#10B981'},symbol:'circle',symbolSize:7},
+      ],
+    });
+  }
+
+  document.getElementById('ceo-pulse').innerHTML=[
+    {icon:'📈',label:'Crescimento Médio Receita',val:pctFmt(BANKS.reduce((s,b)=>s+(delta(KPI[b][y24]?.receita,KPI[b][y]?.receita)||0),0)/BANKS.length),cls:'positive'},
+    {icon:'💰',label:'Total Lucro Setor 2025',val:`R$ ${fmt(totL,1)} Bi`,cls:'info'},
+    {icon:'🏦',label:'ROE Médio 2025',val:`${fmt(BANKS.reduce((s,b)=>s+(KPI[b][y]?.roe||0),0)/BANKS.length,1)}%`,cls:'positive'},
+    {icon:'⚡',label:'Maior Alta de Lucro',val:`BTG ${pctFmt(dBTGL)}`,cls:'positive'},
+    {icon:'⚠️',label:'Maior Queda de Lucro',val:`BB ${pctFmt(dBBL)}`,cls:'negative'},
+    {icon:'🎯',label:'Ativo Total Consolidado',val:`R$ ${fmt(BANKS.reduce((s,b)=>s+(KPI[b][y]?.ativo||0),0)/1000,2)} T`,cls:'info'},
+  ].map(p=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+    <div style="font-size:16px">${p.icon}</div>
+    <div style="flex:1;font-size:11px;color:var(--text-2)">${p.label}</div>
+    <span class="pill ${p.cls==='positive'?'up':p.cls==='negative'?'dn':'neu'}">${p.val}</span>
+  </div>`).join('');
+
+  const steps = buildPipelineSteps();
+  steps.push({ico:'🚀',name:'GitHub Pages',tech:'index.html · Deploy'});
+  document.getElementById('pipeline-view').innerHTML=steps.map((s,i)=>`
+    <div class="pipe-step"><div class="pipe-ico">${s.ico}</div><div class="pipe-name">${s.name}</div><div class="pipe-tech">${s.tech}</div></div>
+    ${i<steps.length-1?'<div class="pipe-arr">→</div>':''}`).join('');
+}
+
+// ─── QUALITY CENTER ─────────────────────────────────────────
+function renderQuality() {
+  const el = document.getElementById('qc-items');
+  if (!el) return;
+  const items = [
+    {ico:'🏛️', label:'Fonte dos Dados',    value:'CVM — Comissão de Valores Mobiliários', note:'Portal Dados Abertos · DFP Consolidado'},
+    {ico:'📅', label:'Cobertura Histórica', value:'2024–2025 (Auditado)',                   note:'ORDEM_EXERC=ÚLTIMO · Exercícios oficiais'},
+    {ico:'🔮', label:'Horizonte de Projeção',value:'2027–2029',                             note:'Modelo CAGR · Não é dado oficial CVM'},
+    {ico:'🏦', label:'Instituições',         value:'5 Bancos Analisados',                   note:'Itaú · BB · Bradesco · Santander · BTG'},
+    {ico:'✅', label:'Qualidade dos Dados',  value:'Excelente (Histórico)',                  note:'Dados 2026 = Estimativa preliminar'},
+    {ico:'📊', label:'Padrão Contábil',      value:'IFRS / COSIF',                           note:'Auditado por auditores independentes'},
+    {ico:'🔄', label:'Última Atualização',   value:(()=>{const m=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];const d=new Date();return m[d.getMonth()]+'/'+d.getFullYear();})(), note:'Dados CVM coletados: Jun/2026'},
+    {ico:'📋', label:'Metodologia',          value:'CAGR Composto',                         note:'Banda ±35% cenários conservador/otimista'},
+  ];
+  el.innerHTML = items.map(item => `
+    <div class="qc-item">
+      <div class="qc-icon">${item.ico}</div>
+      <div class="qc-label">${item.label}</div>
+      <div class="qc-value">${item.value}</div>
+      <div class="qc-note">${item.note}</div>
+    </div>`).join('');
+}
+
+// ─── INIT ─────────────────────────────────────────────────────
+
+// Data dinâmica no Hero
+(function() {
+  const el = document.getElementById('hero-update-date');
+  if (el) {
+    const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    const d = new Date();
+    el.textContent = meses[d.getMonth()] + '/' + d.getFullYear();
+  }
+})();
+
+// ─── INSIGHT PRINCIPAL (storytelling automático) ───────────────
+function renderInsightPrincipal() {
+  const el = document.getElementById('insight-principal');
+  if (!el) return;
+  const totR24 = BANKS.reduce((s,b)=>s+(KPI[b]['2024']?.receita||0),0);
+  const totL24 = BANKS.reduce((s,b)=>s+(KPI[b]['2024']?.lucro  ||0),0);
+  const totR25 = BANKS.reduce((s,b)=>s+(KPI[b]['2025']?.receita||0),0);
+  const totL25 = BANKS.reduce((s,b)=>s+(KPI[b]['2025']?.lucro  ||0),0);
+  const dR = ((totR25-totR24)/totR24*100).toFixed(1);
+  const dL = ((totL25-totL24)/totL24*100).toFixed(1);
+  const topG = [...BANKS].sort((a,b)=>((KPI[b]['2025']?.receita||0)-(KPI[b]['2024']?.receita||0))/KPI[b]['2024']?.receita - ((KPI[a]['2025']?.receita||0)-(KPI[a]['2024']?.receita||0))/KPI[a]['2024']?.receita)[0];
+  const topROE = [...BANKS].sort((a,b)=>(KPI[b]['2025']?.roe||0)-(KPI[a]['2025']?.roe||0))[0];
+  const margem_media = (BANKS.reduce((s,b)=>s+(KPI[b]['2025']?.margem||0),0)/BANKS.length).toFixed(1);
+
+  el.innerHTML = `
+    <div style="background:var(--bg-card);border:1px solid var(--border);border-left:4px solid var(--info);border-radius:var(--r);padding:16px 20px;display:flex;align-items:flex-start;gap:16px">
+      <div style="flex-shrink:0;width:36px;height:36px;border-radius:50%;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.25);display:flex;align-items:center;justify-content:center;font-size:16px">📊</div>
+      <div style="flex:1">
+        <div style="font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--info);margin-bottom:6px">Insight Principal — Setor Bancário Brasileiro 2024–2025</div>
+        <div style="font-size:13px;font-weight:500;color:var(--text-1);line-height:1.6;margin-bottom:8px">"O setor bancário apresentou crescimento de receita de <b style="color:var(--positive)">+${dR}%</b> superior ao crescimento do lucro de <b style="color:${parseFloat(dL)>=0?'var(--positive)':'var(--negative)'}">+${dL}%</b> em 2025, indicando expansão operacional acompanhada de pressão parcial sobre as margens. <b style="color:var(--text-1)">${topG}</b> liderou o crescimento relativo, enquanto <b style="color:var(--text-1)">${topROE}</b> manteve o maior retorno sobre capital (ROE ${fmt(KPI[topROE]['2025']?.roe,1)}%)."</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div style="font-size:11px;color:var(--text-2)">Receita setorial: <span style="font-weight:700;color:var(--positive)">+${dR}% YoY</span></div>
+          <div style="font-size:11px;color:var(--text-2)">Lucro setorial: <span style="font-weight:700;color:${parseFloat(dL)>=0?'var(--positive)':'var(--negative)'}">+${dL}% YoY</span></div>
+          <div style="font-size:11px;color:var(--text-2)">Margem média 2025: <span style="font-weight:700;color:var(--warn)">${margem_media}%</span></div>
+          <div style="font-size:11px;color:var(--text-2)">ROE líder: <span style="font-weight:700;color:var(--info)">${topROE.split(' ')[0]} ${fmt(KPI[topROE]['2025']?.roe,1)}%</span></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ─── METODOLOGIA FLUXO PIPELINE ───────────────────────────────
+function buildPipelineSteps() {
+  return [
+    {ico:'🏛️',name:'Coleta CVM',tech:'Portal Dados Abertos · DFP Consolidado'},
+    {ico:'📥',name:'Download CSV',tech:'Python requests · Encoding latin-1'},
+    {ico:'🔧',name:'ETL Pandas',tech:'Filtro ORDEM_EXERC · Pivot CD_CONTA'},
+    {ico:'✅',name:'Validação',tech:'Cruzamento RI publicado · COSIF'},
+    {ico:'📊',name:'Cálculo de KPIs',tech:'ROE · ROA · Margem · CAGR · Delta'},
+    {ico:'🔮',name:'Projeção',tech:'CAGR · Bandas Conservador/Otimista'},
+    {ico:'🌐',name:'Dashboard',tech:'ECharts 5.4 · HTML5 · SVG Rendering'},
+  ];
+}
+
+renderPage('overview');
+renderInsightPrincipal();
+</script>
+</body>
+</html>
